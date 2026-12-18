@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+__pycache__/
+.pytest_cache/
+excel/tests/output/
+backend/tmp/
+*.tsbuildinfo
+
+# Persönliche Excel-Dateien im Projektstamm nie einchecken (die Vorlage der App liegt in excel/templates/)
+/*.xlsx

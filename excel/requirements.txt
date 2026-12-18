@@ -1,0 +1,6 @@
+# Python-Abhängigkeiten des Excel-Moduls (Python >= 3.10)
+openpyxl>=3.1,<4
+# Optional, aber empfohlen: härtet das XML-Parsing von openpyxl gegen XXE/Entity-Expansion
+defusedxml>=0.7
+# Nur für Tests
+pytest>=8

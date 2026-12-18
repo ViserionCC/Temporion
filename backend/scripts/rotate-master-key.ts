@@ -1,0 +1,36 @@
+/**
+ * Master-Key-Rotation: wrappt alle Benutzer-DEKs mit dem aktiven MASTER_KEY (MASTER_KEY_ID) neu
+ * und verschlüsselt System-Envelopes (E-Mail, LDAP-Bind-Passwort) neu. Idempotent, eine Transaktion.
+ *
+ * Ablauf (siehe docs/SECURITY.md):
+ *   1. Neuen Key erzeugen (npm run genkey)
+ *   2. .env: MASTER_KEY=<neu>, MASTER_KEY_ID=<neue id>, MASTER_KEYS_PREVIOUS=<alte id>:<alter key>
+ *   3. npm run rotate-master-key -w backend
+ *   4. Wenn "Verbleibend unter altem Key: 0": MASTER_KEYS_PREVIOUS leeren, App neu starten
+ */
+import { db } from '../src/db/knex';
+import { getEncryptionStatus, initCrypto, rotateMasterKey } from '../src/crypto/index';
+
+async function main(): Promise<void> {
+  initCrypto();
+  const r = await rotateMasterKey();
+  const status = await getEncryptionStatus();
+  console.log(`Aktiver Master Key:                 ${r.activeMasterKeyId}`);
+  console.log(`Neu gewrappte Benutzerschlüssel:    ${r.rewrappedKeys}`);
+  console.log(`Bereits aktuelle Benutzerschlüssel: ${r.alreadyCurrent}`);
+  console.log(`Neu verschlüsselte Systemwerte:     ${r.systemReencrypted}`);
+  console.log(`Aktualisierte E-Mail-Indizes:       ${r.emailHashesUpdated}`);
+  console.log(`Verbleibend unter altem Key:        ${status.keysOnOldMaster}`);
+  if (status.keysOnOldMaster === 0 && status.previousMasterKeyIds.length > 0) {
+    console.log('Rotation abgeschlossen. MASTER_KEYS_PREVIOUS kann jetzt geleert werden (alten Key sicher archivieren).');
+  }
+}
+
+main()
+  .then(() => db.destroy())
+  .catch(async (err: unknown) => {
+    // Nur die Meldung ausgeben – niemals Schlüsselmaterial oder Umgebungsvariablen.
+    console.error(`Rotation fehlgeschlagen: ${err instanceof Error ? err.message : String(err)}`);
+    await db.destroy().catch(() => undefined);
+    process.exitCode = 1;
+  });

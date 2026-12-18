@@ -1,0 +1,20 @@
+.git
+.gitignore
+node_modules
+**/node_modules
+**/dist
+.env
+.env.*
+!.env.example
+*.log
+.pytest_cache
+**/__pycache__
+coverage
+docs
+backend/test
+excel/tests
+# Persönliche Excel-Dateien gehören nie ins Image (die Vorlage liegt in excel/templates/)
+/*.xlsx
+Dockerfile
+docker-compose*.yml
+.dockerignore

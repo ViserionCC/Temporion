@@ -1,0 +1,59 @@
+# Temporion (Arbeitszeiterfassung) + MariaDB.   Start:  docker compose up -d --build
+# Konfiguration über eine .env neben dieser Datei (Vorlage: .env.docker.example).
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-azb}
+      MARIADB_USER: ${DB_USER:-azb}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD in .env setzen}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD in .env setzen}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Kein veröffentlichter Port: die Datenbank ist nur für die App erreichbar.
+
+  app:
+    build: .
+    image: temporion:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${HOST_PORT:-3001}:3001"
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      # Öffentliche Adresse, genau wie im Browser (Schema, Host, Port) – sonst lehnt der CSRF-Schutz Anmeldungen ab.
+      APP_ORIGIN: ${APP_ORIGIN:?APP_ORIGIN in .env setzen, z. B. https://zeit.example.com}
+      # Hinter einem HTTPS-Reverse-Proxy: TRUST_PROXY=true und COOKIE_SECURE=true.
+      # Nur zum Testen über http://…: COOKIE_SECURE=false.
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-azb}
+      DB_USER: ${DB_USER:-azb}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_TABLE_PREFIX: ${DB_TABLE_PREFIX:-}
+      MASTER_KEY: ${MASTER_KEY:?MASTER_KEY in .env setzen (openssl rand -base64 32)}
+      MASTER_KEY_ID: ${MASTER_KEY_ID:-k1}
+      MASTER_KEYS_PREVIOUS: ${MASTER_KEYS_PREVIOUS:-}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  db-data:
