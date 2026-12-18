@@ -1,5 +1,7 @@
-# Temporion (Arbeitszeiterfassung) + MariaDB.   Start:  docker compose up -d --build
-# Konfiguration über eine .env neben dieser Datei (Vorlage: .env.docker.example).
+# Temporion (Arbeitszeiterfassung) + MariaDB.   Start:  docker compose up -d
+# Es werden nur diese Datei und eine .env daneben benötigt (Vorlage: .env.docker.example),
+# das fertige Image kommt aus der GitHub Container Registry.
+# Selbst bauen statt Image laden:  docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
   db:
     image: mariadb:11
@@ -19,8 +21,7 @@ services:
     # Kein veröffentlichter Port: die Datenbank ist nur für die App erreichbar.
 
   app:
-    build: .
-    image: temporion:latest
+    image: ${TEMPORION_IMAGE:-ghcr.io/viserioncc/temporion:latest}
     restart: unless-stopped
     depends_on:
       db:

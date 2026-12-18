@@ -54,12 +54,12 @@ Selbst gehostet · Pro Benutzer verschlüsselt (AES-256-GCM) · LDAP / Active Di
 
 ## Schnellstart mit Docker
 
-Voraussetzung: Docker mit Compose. Das Image enthält Oberfläche, API und Excel-Export. Die mitgelieferte `docker-compose.yml` startet zusätzlich eine MariaDB.
+Voraussetzung: Docker mit Compose. Sie brauchen **nicht** den Quellcode, nur zwei Dateien. Das fertige Image (Oberfläche, API und Excel-Export) kommt aus der GitHub Container Registry, die `docker-compose.yml` startet zusätzlich eine MariaDB.
 
 ```bash
-git clone git@github.com:ViserionCC/Temporion.git
-cd Temporion
-cp .env.docker.example .env
+mkdir temporion && cd temporion
+curl -fsSLO https://raw.githubusercontent.com/ViserionCC/Temporion/main/docker-compose.yml
+curl -fsSL  https://raw.githubusercontent.com/ViserionCC/Temporion/main/.env.docker.example -o .env
 ```
 
 In `.env` mindestens setzen:
@@ -72,14 +72,16 @@ MASTER_KEY=<openssl rand -base64 32>
 ```
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 Danach <http://localhost:3001> öffnen und den ersten Benutzer registrieren, er wird Administrator.
 
 > **Wichtig:** Sichern Sie den `MASTER_KEY` getrennt vom Datenbank-Backup. Ohne ihn sind die verschlüsselten Daten nicht wiederherstellbar.
 
-**Fertiges Image statt selbst bauen:** Bei jedem Push auf `main` baut GitHub Actions das Image und veröffentlicht es in der GitHub Container Registry. In `docker-compose.yml` beim Dienst `app` die Zeile `build: .` durch `image: ghcr.io/viserioncc/temporion:latest` ersetzen, dann `docker compose pull && docker compose up -d`. Ist das Paket privat, vorher `docker login ghcr.io` mit einem Token mit der Berechtigung `read:packages`.
+Ist das Paket privat, vorher `docker login ghcr.io` mit einem Token mit der Berechtigung `read:packages`. Update auf die neueste Version: `docker compose pull && docker compose up -d`. Eine bestimmte Version legen Sie mit `TEMPORION_IMAGE=ghcr.io/viserioncc/temporion:1.0.0` in der `.env` fest.
+
+**Selbst bauen** (Quellcode geklont): `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`
 
 **Betrieb hinter HTTPS** (empfohlen, Pflicht für den Produktivbetrieb): Reverse Proxy (Caddy, nginx, Traefik) vor die App stellen und in `.env` setzen: `APP_ORIGIN=https://zeit.example.com`, `COOKIE_SECURE=true`, `TRUST_PROXY=true`. `COOKIE_SECURE=false` ist nur für Tests über `http://` gedacht.
 
@@ -186,8 +188,7 @@ Wiederherstellung: Datenbank einspielen, mit **demselben** Master Key starten. E
 
 ```bash
 # Docker
-git pull
-docker compose up -d --build
+docker compose pull && docker compose up -d
 
 # ohne Docker
 git pull && npm install && python -m pip install -r excel/requirements.txt
