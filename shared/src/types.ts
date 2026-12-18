@@ -142,6 +142,8 @@ export interface UserSettings {
   featureCompTime: boolean | null;
   /** Überstundenkonto/-anzeige nutzen: null = Standard der Organisation */
   featureOvertime: boolean | null;
+  /** Einrichtungsassistent nach der ersten Anmeldung erledigt oder übersprungen */
+  onboardingDone: boolean;
 }
 
 /** Optionale Funktionen (von der Organisation voreingestellt, vom Benutzer überschreibbar) */

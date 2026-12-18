@@ -26,10 +26,11 @@ Selbst gehostet · Pro Benutzer verschlüsselt (AES-256-GCM) · LDAP / Active Di
 **Excel**
 - Export in die **Originalvorlage** (Layout, Formatierung, Druckbereich und Beschriftungen bleiben erhalten; die Vorlage wird nie überschrieben)
 - Einzelner Monat, ganzes Jahr, freier Zeitraum oder gesamte Aufzeichnung
-- **Eigene Excel-Vorlagen:** hochladen und per Zellvorschau festlegen, welches Feld wohin geschrieben wird
+- **Eigene Excel-Vorlagen** (Administration → Vorlagen): hochladen und per Zellvorschau festlegen, welches Feld wohin geschrieben wird. Benutzer wählen sie nur im Export, ändern können sie nur Administratoren
 - Import bisheriger Excel-Aufzeichnungen mit Vorschau
 
 **Benutzer & Sicherheit**
+- Einrichtungsassistent bei der ersten Anmeldung (Name, Urlaub, Sollzeiten, kurze Einführung)
 - Der erste registrierte Benutzer wird atomar Administrator, danach ist die Registrierung abschaltbar
 - Rollen Administrator/Benutzer, Audit-Log für administrative Aktionen
 - Optional LDAP / Active Directory (nur LDAPS oder StartTLS), lokale Anmeldung bleibt immer verfügbar

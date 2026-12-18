@@ -24,7 +24,7 @@ import { adminRouter } from './routes/admin';
 import { exportRouter } from './routes/export';
 import { importRouter } from './routes/import';
 import { keysRouter } from './routes/keys';
-import { templatesRouter } from './routes/templates';
+import { templatesAdminRouter, templatesRouter } from './routes/templates';
 import { featuresRouter } from './routes/features';
 import { brandingAdminRouter, brandingPublicRouter } from './routes/branding';
 import { ldapAdminRouter } from './ldap/index';
@@ -75,6 +75,7 @@ export function createApp(): Express {
   api.use('/keys', requireAuth, keysRouter);
   api.use('/templates', requireAuth, templatesRouter);
   api.use('/features', requireAuth, featuresRouter);
+  api.use('/admin/templates', requireAuth, requireAdmin, templatesAdminRouter);
   api.use('/admin/branding', requireAuth, requireAdmin, brandingAdminRouter);
   api.use('/admin/ldap', requireAuth, requireAdmin, ldapAdminRouter);
   api.use('/admin', requireAuth, requireAdmin, adminRouter);

@@ -74,6 +74,7 @@ export const settingsPatchSchema = z
     employeeName: z.string().max(100, 'Name ist zu lang (max. 100 Zeichen).'),
     featureCompTime: z.boolean().nullable(),
     featureOvertime: z.boolean().nullable(),
+    onboardingDone: z.boolean(),
   })
   .partial()
   .strict();

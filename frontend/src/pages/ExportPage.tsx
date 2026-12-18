@@ -22,7 +22,6 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useExport, useImportCommit, useImportPreview, type ImportResult } from '@/hooks/useImportExport';
 import { useSettings } from '@/hooks/useSettings';
 import { useTemplates } from '@/hooks/useTemplates';
-import { TemplatesCard } from './TemplatesCard';
 import { ApiError, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +32,6 @@ export function ExportPage() {
     <div className="space-y-6">
       <PageHeader title="Export & Import" description="Excel-Export im Format der Originalvorlage und Import bestehender Aufzeichnungen." />
       <ExportCard />
-      <TemplatesCard />
       <ImportCard />
     </div>
   );

@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router';
-import { Network, Palette, ScrollText, Server, Users } from 'lucide-react';
+import { FileSpreadsheet, Network, Palette, ScrollText, Server, Users } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/ui/page-header';
 import { UsersTab } from './UsersTab';
@@ -7,8 +7,9 @@ import { SystemTab } from './SystemTab';
 import { LdapTab } from './LdapTab';
 import { AuditTab } from './AuditTab';
 import { BrandingTab } from './BrandingTab';
+import { TemplatesCard } from '../TemplatesCard';
 
-const TABS = ['benutzer', 'system', 'ldap', 'ad', 'erscheinungsbild', 'audit'] as const;
+const TABS = ['benutzer', 'system', 'ldap', 'ad', 'erscheinungsbild', 'vorlagen', 'audit'] as const;
 
 export function AdminPage() {
   const [params, setParams] = useSearchParams();
@@ -23,6 +24,7 @@ export function AdminPage() {
           <TabsTrigger value="ldap"><Network /> LDAP</TabsTrigger>
           <TabsTrigger value="ad"><Network /> Active Directory</TabsTrigger>
           <TabsTrigger value="erscheinungsbild"><Palette /> Erscheinungsbild</TabsTrigger>
+          <TabsTrigger value="vorlagen"><FileSpreadsheet /> Vorlagen</TabsTrigger>
           <TabsTrigger value="audit"><ScrollText /> Audit-Log</TabsTrigger>
         </TabsList>
         <TabsContent value="benutzer"><UsersTab /></TabsContent>
@@ -30,6 +32,7 @@ export function AdminPage() {
         <TabsContent value="ldap"><LdapTab kind="ldap" /></TabsContent>
         <TabsContent value="ad"><LdapTab kind="ad" /></TabsContent>
         <TabsContent value="erscheinungsbild"><BrandingTab /></TabsContent>
+        <TabsContent value="vorlagen"><div className="max-w-4xl"><TemplatesCard /></div></TabsContent>
         <TabsContent value="audit"><AuditTab /></TabsContent>
       </Tabs>
     </div>

@@ -64,24 +64,31 @@ export interface TemplatePreview {
 }
 
 const KEY = ['templates'] as const;
+const ADMIN_KEY = ['admin', 'templates'] as const;
 
+/** Für Benutzer: fertig zugeordnete Vorlagen der Organisation (nur Auswahl im Export). */
 export function useTemplates() {
   return useQuery({ queryKey: KEY, queryFn: async () => (await api<{ templates: TemplateSummary[] }>('/templates')).templates });
 }
 
+/** Für Administratoren: alle Vorlagen, auch solche ohne Zuordnung. */
+export function useAdminTemplates() {
+  return useQuery({ queryKey: ADMIN_KEY, queryFn: async () => (await api<{ templates: TemplateSummary[] }>('/admin/templates')).templates });
+}
+
 export function useTemplate(id: string | null) {
   return useQuery({
-    queryKey: [...KEY, id],
+    queryKey: [...ADMIN_KEY, id],
     enabled: !!id,
-    queryFn: async () => (await api<{ template: TemplateDetail }>(`/templates/${id}`)).template,
+    queryFn: async () => (await api<{ template: TemplateDetail }>(`/admin/templates/${id}`)).template,
   });
 }
 
 export function useTemplatePreview(id: string | null, sheet: string | undefined) {
   return useQuery({
-    queryKey: [...KEY, id, 'preview', sheet ?? ''],
+    queryKey: [...ADMIN_KEY, id, 'preview', sheet ?? ''],
     enabled: !!id,
-    queryFn: () => api<TemplatePreview>(`/templates/${id}/preview`, { query: { sheet } }),
+    queryFn: () => api<TemplatePreview>(`/admin/templates/${id}/preview`, { query: { sheet } }),
   });
 }
 
@@ -92,9 +99,9 @@ export function useUploadTemplate() {
       const fd = new FormData();
       fd.append('name', p.name);
       fd.append('file', p.file);
-      return (await api<{ template: TemplateDetail }>('/templates', { method: 'POST', body: fd })).template;
+      return (await api<{ template: TemplateDetail }>('/admin/templates', { method: 'POST', body: fd })).template;
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ADMIN_KEY }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 }
 
@@ -103,16 +110,16 @@ export function useUpdateTemplate() {
   return useMutation({
     mutationFn: async (p: { id: string; name?: string; mapping?: TemplateMapping }) => {
       const { id, ...body } = p;
-      return (await api<{ template: TemplateDetail }>(`/templates/${id}`, { method: 'PUT', body })).template;
+      return (await api<{ template: TemplateDetail }>(`/admin/templates/${id}`, { method: 'PUT', body })).template;
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ADMIN_KEY }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 }
 
 export function useDeleteTemplate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api<void>(`/templates/${id}`, { method: 'DELETE' }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: KEY }),
+    mutationFn: (id: string) => api<void>(`/admin/templates/${id}`, { method: 'DELETE' }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ADMIN_KEY }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 }

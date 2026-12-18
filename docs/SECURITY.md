@@ -203,9 +203,12 @@ Jeder Benutzer kann seine Datenschlüssel (DEKs) als `.azbkey`-Datei herunterlad
   entschlüsselbare Schlüssel (z. B. nach Verlust des Master Keys) werden unter dem aktuellen Master Key neu gewrappt.
 - Der Master Key des Servers wird nicht über die Oberfläche ausgegeben; er bleibt in `.env` und muss getrennt gesichert werden.
 
-## Eigene Excel-Vorlagen
+## Excel-Vorlagen der Organisation
 
-Hochgeladene Vorlagen und ihre Zuordnung werden mit dem DEK des Benutzers verschlüsselt gespeichert (Tabelle `export_templates`).
+Vorlagen werden ausschließlich von Administratoren hochgeladen, zugeordnet und gelöscht (`/api/admin/templates`). Benutzer sehen
+nur die Namen fertig zugeordneter Vorlagen (`GET /api/templates`) und wählen sie im Export; Datei und Zuordnung erhalten sie nie.
+Die Vorlagen enthalten keine Benutzerdaten und sind deshalb mit dem Systemschlüssel verschlüsselt (Tabelle `org_templates`,
+AAD `org_templates:<id>:payload|file`). Die frühere benutzerbezogene Tabelle `export_templates` wird nicht mehr verwendet.
 Hochgeladene Dateien gelten als nicht vertrauenswürdig: nur `.xlsx`, höchstens 5 MB, Zip-Größe und -Anzahl begrenzt, keine
 Makros (`vbaProject`), keine externen Verknüpfungen; alle eingetragenen Texte werden als reiner Text geschrieben (keine
 Formel-Injektion).

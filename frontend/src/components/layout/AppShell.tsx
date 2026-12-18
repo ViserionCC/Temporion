@@ -7,6 +7,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { DEFAULT_SETTINGS } from '@azb/shared';
 import { useBranding } from '@/hooks/useBranding';
 import { useSettings } from '@/hooks/useSettings';
+import { OnboardingDialog } from '@/components/OnboardingDialog';
 import { useTheme } from '@/providers/ThemeProvider';
 import { Brand, NavList, Sidebar } from './Sidebar';
 import { ThemeToggle } from './ThemeToggle';
@@ -71,6 +72,7 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen bg-background">
       <SettingsSync />
+      <OnboardingDialog />
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-6">

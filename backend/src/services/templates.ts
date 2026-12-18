@@ -1,15 +1,19 @@
-/** Eigene Excel-Vorlagen: Speicherung verschlüsselt pro Benutzer, Zugriff nur über user_id. */
+/**
+ * Excel-Vorlagen der Organisation. Verwaltung nur durch Administratoren; alle Benutzer dürfen
+ * fertig zugeordnete Vorlagen für ihren Export auswählen, aber nicht ändern.
+ * Datei und Zuordnung sind mit dem Systemschlüssel verschlüsselt (AAD enthält Tabelle, ID und Feld).
+ */
 import { randomUUID } from 'node:crypto';
 import { db, tbl } from '../db/knex';
-import { decryptForUser, encryptForUser } from '../crypto';
+import { systemDecrypt, systemEncrypt } from '../crypto';
 import { Errors } from '../errors';
 import type { TemplateMapping } from '../excel/bridge';
 
-export const MAX_TEMPLATES_PER_USER = 10;
+export const MAX_TEMPLATES = 20;
 export const MAX_TEMPLATE_BYTES = 5 * 1024 * 1024;
 
-const aadPayload = (userId: number, id: string) => `export_templates:${userId}:${id}:payload`;
-const aadFile = (userId: number, id: string) => `export_templates:${userId}:${id}:file`;
+const aadPayload = (id: string) => `org_templates:${id}:payload`;
+const aadFile = (id: string) => `org_templates:${id}:file`;
 
 interface Payload {
   name: string;
@@ -17,7 +21,6 @@ interface Payload {
 }
 interface Row {
   id: string;
-  user_id: number;
   payload_enc: string;
   created_at: Date;
   updated_at: Date;
@@ -33,70 +36,67 @@ export interface TemplateDetail extends TemplateSummary {
   mapping: TemplateMapping | null;
 }
 
-async function toDetail(userId: number, r: Row): Promise<TemplateDetail> {
-  const p = await decryptForUser<Payload>(userId, r.payload_enc, aadPayload(userId, r.id));
+function toDetail(r: Row): TemplateDetail {
+  const p = JSON.parse(systemDecrypt(r.payload_enc, aadPayload(r.id))) as Payload;
   return { id: r.id, name: p.name, hasMapping: p.mapping !== null, mapping: p.mapping, updatedAt: new Date(r.updated_at).toISOString() };
 }
 
-export async function listTemplates(userId: number): Promise<TemplateSummary[]> {
-  const rows = (await db(tbl('export_templates')).where({ user_id: userId }).orderBy('created_at')) as Row[];
+/** Alle Vorlagen (Administration). Mit `onlyReady` nur solche mit gespeicherter Zuordnung (Auswahl im Export). */
+export async function listTemplates(onlyReady = false): Promise<TemplateSummary[]> {
+  const rows = (await db(tbl('org_templates')).orderBy('created_at')) as Row[];
   const out: TemplateSummary[] = [];
   for (const r of rows) {
-    const { mapping: _m, ...s } = await toDetail(userId, r);
-    out.push(s);
+    const { mapping: _m, ...s } = toDetail(r);
+    if (!onlyReady || s.hasMapping) out.push(s);
   }
   return out;
 }
 
-async function findRow(userId: number, id: string): Promise<Row> {
-  const row = (await db(tbl('export_templates')).where({ id, user_id: userId }).first()) as Row | undefined;
+async function findRow(id: string): Promise<Row> {
+  const row = (await db(tbl('org_templates')).where({ id }).first()) as Row | undefined;
   if (!row) throw Errors.notFound('Vorlage nicht gefunden.');
   return row;
 }
 
-export async function getTemplate(userId: number, id: string): Promise<TemplateDetail> {
-  return toDetail(userId, await findRow(userId, id));
+export async function getTemplate(id: string): Promise<TemplateDetail> {
+  return toDetail(await findRow(id));
 }
 
-export async function getTemplateFile(userId: number, id: string): Promise<Buffer> {
-  const row = (await db(tbl('export_templates')).where({ id, user_id: userId }).first('id', 'file_enc')) as { id: string; file_enc: string } | undefined;
+export async function getTemplateFile(id: string): Promise<Buffer> {
+  const row = (await db(tbl('org_templates')).where({ id }).first('id', 'file_enc')) as { id: string; file_enc: string } | undefined;
   if (!row) throw Errors.notFound('Vorlage nicht gefunden.');
-  return Buffer.from(await decryptForUser<string>(userId, row.file_enc, aadFile(userId, id)), 'base64');
+  return Buffer.from(systemDecrypt(row.file_enc, aadFile(id)), 'base64');
 }
 
-export async function createTemplate(userId: number, name: string, file: Buffer): Promise<TemplateDetail> {
-  const count = await db(tbl('export_templates')).where({ user_id: userId }).count<{ c: number | string }[]>({ c: '*' });
-  if (Number(count[0]?.c ?? 0) >= MAX_TEMPLATES_PER_USER) {
-    throw Errors.validation(`Es sind höchstens ${MAX_TEMPLATES_PER_USER} eigene Vorlagen möglich.`);
+export async function createTemplate(createdBy: number, name: string, file: Buffer): Promise<TemplateDetail> {
+  const count = await db(tbl('org_templates')).count<{ c: number | string }[]>({ c: '*' });
+  if (Number(count[0]?.c ?? 0) >= MAX_TEMPLATES) {
+    throw Errors.validation(`Es sind höchstens ${MAX_TEMPLATES} Vorlagen möglich.`);
   }
   const id = randomUUID();
   const now = new Date();
-  await db(tbl('export_templates')).insert({
+  await db(tbl('org_templates')).insert({
     id,
-    user_id: userId,
-    payload_enc: await encryptForUser(userId, { name, mapping: null } satisfies Payload, aadPayload(userId, id)),
-    file_enc: await encryptForUser(userId, file.toString('base64'), aadFile(userId, id)),
+    payload_enc: systemEncrypt(JSON.stringify({ name, mapping: null } satisfies Payload), aadPayload(id)),
+    file_enc: systemEncrypt(file.toString('base64'), aadFile(id)),
+    created_by: createdBy,
     created_at: now,
     updated_at: now,
   });
-  return getTemplate(userId, id);
+  return getTemplate(id);
 }
 
-export async function updateTemplate(
-  userId: number,
-  id: string,
-  patch: { name?: string; mapping?: TemplateMapping },
-): Promise<TemplateDetail> {
-  const cur = await toDetail(userId, await findRow(userId, id));
+export async function updateTemplate(id: string, patch: { name?: string; mapping?: TemplateMapping }): Promise<TemplateDetail> {
+  const cur = toDetail(await findRow(id));
   const next: Payload = { name: patch.name ?? cur.name, mapping: patch.mapping ?? cur.mapping };
-  await db(tbl('export_templates')).where({ id, user_id: userId }).update({
-    payload_enc: await encryptForUser(userId, next, aadPayload(userId, id)),
+  await db(tbl('org_templates')).where({ id }).update({
+    payload_enc: systemEncrypt(JSON.stringify(next), aadPayload(id)),
     updated_at: new Date(),
   });
-  return getTemplate(userId, id);
+  return getTemplate(id);
 }
 
-export async function deleteTemplate(userId: number, id: string): Promise<void> {
-  const n = await db(tbl('export_templates')).where({ id, user_id: userId }).delete();
+export async function deleteTemplate(id: string): Promise<void> {
+  const n = await db(tbl('org_templates')).where({ id }).delete();
   if (!n) throw Errors.notFound('Vorlage nicht gefunden.');
 }

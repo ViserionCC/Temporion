@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileSpreadsheet, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
@@ -11,10 +11,10 @@ import { Select } from '@/components/ui/select';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { errorMessage } from '@/lib/api';
+import { apiDownload, errorMessage, saveBlob } from '@/lib/api';
 import {
   CUSTOM_FIELDS, FIELD_LABELS, HEADER_LABELS,
-  useDeleteTemplate, useTemplate, useTemplatePreview, useTemplates, useUpdateTemplate, useUploadTemplate,
+  useAdminTemplates, useDeleteTemplate, useTemplate, useTemplatePreview, useUpdateTemplate, useUploadTemplate,
   type CustomField, type HeaderKind, type TemplateMapping,
 } from '@/hooks/useTemplates';
 
@@ -34,12 +34,25 @@ const emptyMapping = (sheet: string): TemplateMapping => ({
 });
 
 export function TemplatesCard() {
-  const { data: templates } = useTemplates();
+  const { data: templates } = useAdminTemplates();
   const upload = useUploadTemplate();
   const del = useDeleteTemplate();
   const fileRef = useRef<HTMLInputElement>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [dl, setDl] = useState(false);
+
+  const downloadDefault = async () => {
+    setDl(true);
+    try {
+      const { blob, filename } = await apiDownload('/admin/templates/default/file', undefined, 'Arbeitszeitaufzeichnung_Vorlage.xlsx');
+      saveBlob(blob, filename);
+    } catch (e) {
+      toast.error('Download fehlgeschlagen', { description: errorMessage(e) });
+    } finally {
+      setDl(false);
+    }
+  };
 
   const onPick = (f: File | undefined) => {
     if (!f) return;
@@ -59,11 +72,20 @@ export function TemplatesCard() {
     <>
       <Card>
         <CardHeader
-          title="Eigene Excel-Vorlagen"
-          description="Laden Sie Ihre eigene .xlsx-Vorlage hoch und legen Sie fest, in welche Zellen Datum, Zeiten, Pausen und Bemerkungen eingetragen werden. Die Originaldatei bleibt unverändert, jeder Export erzeugt eine neue Datei."
+          title="Excel-Vorlagen der Organisation"
+          description="Die Standardvorlage ist immer verfügbar. Laden Sie zusätzlich eigene .xlsx-Vorlagen hoch und legen Sie fest, in welche Zellen Datum, Zeiten, Pausen und Bemerkungen eingetragen werden. Alle Benutzer können fertig zugeordnete Vorlagen im Export auswählen, aber nicht ändern. Die Originaldatei bleibt unverändert, jeder Export erzeugt eine neue Datei."
         />
         <CardContent className="space-y-3">
-          {templates && templates.length === 0 && <p className="text-[13px] text-muted-foreground">Noch keine eigenen Vorlagen.</p>}
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+            <FileSpreadsheet className="size-4 text-accent-text" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">Standardvorlage (Arbeitszeitaufzeichnung)</p>
+              <p className="text-xs text-muted-foreground">Fest zugeordnet, wird für den Export ohne Auswahl verwendet.</p>
+            </div>
+            <Badge variant="info">Mitgeliefert</Badge>
+            <Button size="sm" variant="secondary" loading={dl} onClick={downloadDefault}><Download /> Original</Button>
+          </div>
+          {templates && templates.length === 0 && <p className="text-[13px] text-muted-foreground">Noch keine weiteren Vorlagen.</p>}
           {templates?.map((t) => (
             <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-2.5">
               <FileSpreadsheet className="size-4 text-muted-foreground" />

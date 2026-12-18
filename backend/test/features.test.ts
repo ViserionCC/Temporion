@@ -17,6 +17,16 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.destroy(); });
 
+describe('Einrichtungsassistent', () => {
+  it('ist für neue Benutzer offen, wird pro Benutzer gespeichert und akzeptiert nur Booleans', async () => {
+    expect((await a.get('/api/settings')).body.onboardingDone ?? false).toBe(false);
+    expect((await a.put('/api/settings', { onboardingDone: 'ja' })).status).toBe(400);
+    expect((await a.put('/api/settings', { onboardingDone: true, employeeName: 'Anna A' })).body.onboardingDone).toBe(true);
+    expect((await a.get('/api/settings')).body.onboardingDone).toBe(true);
+    expect((await admin.get('/api/settings')).body.onboardingDone ?? false).toBe(false);
+  });
+});
+
 describe('Funktionen', () => {
   it('standardmäßig an', async () => {
     expect((await a.get('/api/features')).body).toEqual({ org: { compTime: true, overtime: true }, effective: { compTime: true, overtime: true } });

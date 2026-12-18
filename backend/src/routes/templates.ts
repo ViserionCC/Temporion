@@ -1,13 +1,16 @@
 /**
- * /api/templates – eigene Excel-Vorlagen (Upload, Vorschau, Zuordnung, Löschen).
+ * Excel-Vorlagen der Organisation.
  *
- *   GET    /                  Liste
+ * /api/templates (angemeldete Benutzer, nur lesen)
+ *   GET /                     Liste der fertig zugeordneten Vorlagen (für die Auswahl im Export)
+ * /api/admin/templates (nur Administratoren)
+ *   GET    /                  Liste aller Vorlagen
+ *   GET    /default/file      mitgelieferte Standardvorlage (unverändertes Original) herunterladen
  *   POST   /                  multipart "file" (.xlsx, max. 5 MB) + Feld "name"
  *   GET    /:id               Details inkl. Zuordnung
  *   GET    /:id/preview?sheet Zellvorschau (Blätter, Spalten, Raster)
  *   PUT    /:id               { name?, mapping? }
  *   DELETE /:id
- * Zugriff ausschließlich auf eigene Vorlagen (req.user.id).
  */
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
@@ -15,9 +18,11 @@ import { z } from 'zod';
 import { inspectTemplate, templateMappingSchema } from '../excel/bridge';
 import { audit } from '../services/audit';
 import { createTemplate, deleteTemplate, getTemplate, getTemplateFile, listTemplates, MAX_TEMPLATE_BYTES, updateTemplate } from '../services/templates';
+import { getConfig } from '../config';
 import { Errors } from '../errors';
 
 export const templatesRouter = Router();
+export const templatesAdminRouter = Router();
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_TEMPLATE_BYTES, files: 1, fields: 4, parts: 5 } }).single('file');
 
@@ -36,11 +41,20 @@ function receiveFile(req: Request, res: Response): Promise<void> {
 const idParams = z.object({ id: z.string().uuid('Ungültige Vorlage.') });
 const nameSchema = z.string().trim().min(1, 'Bitte einen Namen angeben.').max(80);
 
-templatesRouter.get('/', async (req, res) => {
-  res.json({ templates: await listTemplates(req.user!.id) });
+// Die Standardvorlage ist Teil der Anwendung (kein Benutzerinhalt); der Download liefert das unveränderte Original.
+templatesAdminRouter.get('/default/file', (_req, res, next) => {
+  res.download(getConfig().templatePath, 'Arbeitszeitaufzeichnung_Vorlage.xlsx', (err) => { if (err) next(err); });
 });
 
-templatesRouter.post('/', async (req, res) => {
+templatesRouter.get('/', async (_req, res) => {
+  res.json({ templates: await listTemplates(true) });
+});
+
+templatesAdminRouter.get('/', async (_req, res) => {
+  res.json({ templates: await listTemplates() });
+});
+
+templatesAdminRouter.post('/', async (req, res) => {
   await receiveFile(req, res);
   const file = req.file;
   if (!file) throw Errors.validation('Bitte eine Excel-Datei (.xlsx) auswählen.');
@@ -53,30 +67,30 @@ templatesRouter.post('/', async (req, res) => {
   res.status(201).json({ template: created });
 });
 
-templatesRouter.get('/:id', async (req, res) => {
+templatesAdminRouter.get('/:id', async (req, res) => {
   const { id } = idParams.parse(req.params);
-  res.json({ template: await getTemplate(req.user!.id, id) });
+  res.json({ template: await getTemplate(id) });
 });
 
-templatesRouter.get('/:id/preview', async (req, res) => {
+templatesAdminRouter.get('/:id/preview', async (req, res) => {
   const { id } = idParams.parse(req.params);
   const sheet = z.string().max(31).optional().parse(typeof req.query.sheet === 'string' ? req.query.sheet : undefined);
-  const file = await getTemplateFile(req.user!.id, id);
+  const file = await getTemplateFile(id);
   res.setHeader('Cache-Control', 'no-store');
   res.json(await inspectTemplate(file, sheet));
 });
 
-templatesRouter.put('/:id', async (req, res) => {
+templatesAdminRouter.put('/:id', async (req, res) => {
   const { id } = idParams.parse(req.params);
   const body = z.object({ name: nameSchema.optional(), mapping: templateMappingSchema.optional() }).strict().parse(req.body);
-  const updated = await updateTemplate(req.user!.id, id, body);
+  const updated = await updateTemplate(id, body);
   await audit(req, 'template.updated', { type: 'template', id });
   res.json({ template: updated });
 });
 
-templatesRouter.delete('/:id', async (req, res) => {
+templatesAdminRouter.delete('/:id', async (req, res) => {
   const { id } = idParams.parse(req.params);
-  await deleteTemplate(req.user!.id, id);
+  await deleteTemplate(id);
   await audit(req, 'template.deleted', { type: 'template', id });
   res.status(204).end();
 });

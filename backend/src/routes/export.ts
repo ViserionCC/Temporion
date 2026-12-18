@@ -52,11 +52,11 @@ exportRouter.get('/', async (req, res) => {
   );
   let buffer: Buffer;
   if (templateId) {
-    const tpl = await getTemplate(userId, templateId);
+    const tpl = await getTemplate(templateId);
     if (!tpl.mapping) throw Errors.validation('Für diese Vorlage ist noch keine Zuordnung gespeichert.');
     const summaryByDate = new Map(summaries.map((s) => [s.date, s]));
     buffer = await generateCustomExport({
-      template: await getTemplateFile(userId, templateId),
+      template: await getTemplateFile(templateId),
       mapping: tpl.mapping,
       employeeName: settings.employeeName ?? '',
       months: months.map((m) => ({

@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   employeeName: '',
   featureCompTime: null,
   featureOvertime: null,
+  onboardingDone: false,
 };
 
 export const ACCENT_PRESETS: Array<{ name: string; value: string }> = [
