@@ -39,6 +39,12 @@ def assert_valid_day_input(day: dict) -> None:
     assert inp["intervals"] or a is not None or inp["note"].strip()
 
 
+# Die persönlichen Alt-Dateien liegen nicht im Repository
+needs_old_files = pytest.mark.skipif(
+    not (OLD_2025.exists() and OLD_2026.exists()), reason="persönliche Alt-Dateien nicht vorhanden",
+)
+
+
 @pytest.fixture(scope="module")
 def both():
     return im.import_files([str(OLD_2025), str(OLD_2026)])
@@ -49,6 +55,7 @@ def by_date(both):
     return {d["date"]: d["input"] for d in both["days"]}
 
 
+@needs_old_files
 def test_real_files_structure(both):
     days = both["days"]
     assert len(days) > 300
@@ -61,6 +68,7 @@ def test_real_files_structure(both):
     assert dates[0] == "2025-03-18"
 
 
+@needs_old_files
 def test_real_files_plausible_values(by_date):
     assert by_date["2026-03-18"]["intervals"] == [{"start": "08:00", "end": "12:00"}, {"start": "12:30", "end": "16:30"}]
     assert by_date["2026-03-18"]["absence"] is None
@@ -87,6 +95,7 @@ def test_real_files_plausible_values(by_date):
     assert by_date["2025-10-20"]["absence"]["creditedMinutes"] == 540
 
 
+@needs_old_files
 def test_planned_and_half_entries(both, by_date):
     # Vorbelegte Beginnzeiten ohne Ende (Zukunft) werden übersprungen
     assert "2026-12-21" not in by_date
@@ -98,10 +107,12 @@ def test_planned_and_half_entries(both, by_date):
     assert "geplanter Urlaub" in warnings
 
 
+@needs_old_files
 def test_duplicate_month_warning(both):
     assert any("März 2026 ist mehrfach vorhanden" in w for w in both["warnings"])
 
 
+@needs_old_files
 def test_single_file_2025_contains_no_march_2026_data():
     res = im.import_files([str(OLD_2025)])
     dates = {d["date"] for d in res["days"]}
@@ -110,6 +121,7 @@ def test_single_file_2025_contains_no_march_2026_data():
     assert not any("mehrfach" in w for w in res["warnings"])
 
 
+@needs_old_files
 def test_statistik_and_config_ignored():
     res = im.import_files([str(OLD_2026)])
     assert all(not w.startswith("Blatt „Statistik") and not w.startswith("Blatt „Config") for w in res["warnings"])
@@ -255,8 +267,9 @@ def test_no_month_sheets_warning(tmp_path):
     assert any("keine Monatsblätter" in w for w in res["warnings"])
 
 
-def test_cli_import():
-    res = run_cli(["import", str(OLD_2026)])
+def test_cli_import(tmp_path):
+    path = _old_layout_book(tmp_path / "alt.xlsx", {"März2026": {18: {"C": "08:00", "D": "12:00"}}})
+    res = run_cli(["import", str(path)])
     assert res.returncode == 0, res.stderr.decode("utf-8", "replace")
     data = json.loads(res.stdout.decode("utf-8"))
     assert {"days", "warnings"} <= set(data)

@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* Nur app/src nach Klassen durchsuchen: sonst liest der Server-Build im Docker-Image (ohne .gitignore) auch
+   die fertige .output, der CSS-Hash weicht vom Client ab und die Seite verweist auf eine fehlende Datei. */
+@import "tailwindcss" source(".");
 
 @custom-variant dark (&:where(.dark, .dark *));
 

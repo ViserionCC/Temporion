@@ -72,11 +72,13 @@ const isBlankRow = (r: TimeRange) => !r.start.trim() && !r.end.trim();
 
 /** Formularzustand → API-Eingabe (leere Zeilen werden ignoriert) */
 export function toDayInput(s: FormState): DayInput {
+  const intervals = s.intervals.filter((r) => !isBlankRow(r)).map(({ start, end }) => ({ start, end }));
   return {
-    intervals: s.intervals.filter((r) => !isBlankRow(r)).map(({ start, end }) => ({ start, end })),
+    intervals,
     breakMode: s.breakMode,
     breaks: s.breakMode === 'intervals' ? s.breaks.filter((r) => !isBlankRow(r)).map(({ start, end }) => ({ start, end })) : [],
-    breakMinutes: s.breakMode === 'duration' ? s.breakMinutes : 0,
+    // Ohne Arbeitszeit (z. B. nur Urlaub) gibt es keine Pause – sonst scheitert die Prüfung an der Standardpause
+    breakMinutes: s.breakMode === 'duration' && intervals.length ? s.breakMinutes : 0,
     note: s.note,
     absence: s.absenceType === 'none'
       ? null
@@ -315,7 +317,7 @@ export function EntryForm({ date, today, settings, summary }: {
               <div className="space-y-2" data-row="intervals">
                 {form.intervals.map((r, i) => (
                   <div key={r.id} className="flex flex-wrap items-center gap-2">
-                    <span className="w-20 text-[13px] text-muted-foreground">Intervall {i + 1}</span>
+                    <span className={ROW_LABEL}>Intervall {i + 1}</span>
                     <TimeInput
                       data-part="start"
                       aria-label={`Intervall ${i + 1} Beginn`}
@@ -370,7 +372,7 @@ export function EntryForm({ date, today, settings, summary }: {
                 <div className="space-y-2" data-row="breaks">
                   {form.breaks.map((r, i) => (
                     <div key={r.id} className="flex flex-wrap items-center gap-2">
-                      <span className="w-20 text-[13px] text-muted-foreground">Pause {i + 1}</span>
+                      <span className={ROW_LABEL}>Pause {i + 1}</span>
                       <TimeInput data-part="start" aria-label={`Pause ${i + 1} Beginn`} value={r.start} onChange={(v) => updateRow('breaks', r.id, { start: v })} />
                       <span className="text-muted-foreground" aria-hidden>–</span>
                       <TimeInput data-part="end" aria-label={`Pause ${i + 1} Ende`} value={r.end} onChange={(v) => updateRow('breaks', r.id, { end: v })} />
@@ -589,13 +591,17 @@ function CalcRow({ label, value, testId, strong }: { label: string; value: strin
   );
 }
 
+/* Schmale Handys: Bezeichnung und Dauer in der ersten Zeile, „Beginn – Ende“ zusammen in der zweiten */
+const ROW_LABEL = '-order-2 w-[calc(100%-3.5rem)] text-[13px] text-muted-foreground sm:order-none sm:w-20';
+const ROW_LENGTH = '-order-1 w-12 text-right text-[13px] tabular-nums text-muted-foreground sm:order-none';
+
 function IntervalLength({ range }: { range: TimeRange }) {
   if (!isValidHHMM(range.start) || !isValidHHMM(range.end) || range.start === range.end) {
-    return <span className="w-12" />;
+    return <span className={ROW_LENGTH} />;
   }
   const c = computeDay({ intervals: [range], breakMode: 'none', breaks: [], breakMinutes: 0, note: '', absence: null }, 0);
   return (
-    <span className="w-12 text-right text-[13px] tabular-nums text-muted-foreground">
+    <span className={ROW_LENGTH}>
       {formatMinutes(c.intervalMinutes)}
     </span>
   );

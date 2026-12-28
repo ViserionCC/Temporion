@@ -37,9 +37,15 @@ export const dayInputSchema = z
   })
   .strict();
 
-const timeZones = new Set<string>([...Intl.supportedValuesOf('timeZone'), 'UTC', 'Etc/UTC']);
+/** Benannte IANA-Zonen inkl. Aliasse (z. B. Europe/Kiev) – dieselbe Regel wie im Browser; reine Offsets („+01:00“) nicht. */
 export function isValidTimeZone(tz: string): boolean {
-  return timeZones.has(tz);
+  if (!/^[A-Za-z]/.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const weekdayKeys = ['1', '2', '3', '4', '5', '6', '7'] as const;

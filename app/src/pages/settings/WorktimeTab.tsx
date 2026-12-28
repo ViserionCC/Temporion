@@ -48,6 +48,7 @@ function supportedTimeZones(): string[] {
 }
 
 function isValidTimeZone(tz: string): boolean {
+  if (!/^[A-Za-z]/.test(tz)) return false;
   try {
     new Intl.DateTimeFormat('de-AT', { timeZone: tz });
     return true;

@@ -2,7 +2,7 @@
  * Tests der Node-Brücke zum Python-Excel-Modul (ohne Datenbank).
  * Voraussetzung: Python 3 mit openpyxl (PYTHON_BIN, Standard "python").
  */
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ import { exportRouter } from '../src/server/routes/export';
 import { importRouter } from '../src/server/routes/import';
 import { errorHandler } from '../src/server/middleware/error';
 import type { AppEnv } from '../src/server/http/ctx';
+import { createImportFile, OLD_FILE_2026 } from './import-file';
 import * as daysService from '../src/server/services/days';
 import * as auditService from '../src/server/services/audit';
 
@@ -110,8 +111,8 @@ describe('excel bridge (Python)', () => {
     expect(tempDirs()).toBe(before);
   });
 
-  it('liest die echte Alt-Datei', async () => {
-    const parsed = await parseImport(readFileSync(resolve(root, 'Arbeitszeiten_2026.xlsx')), opts);
+  it.skipIf(!existsSync(OLD_FILE_2026))('liest die echte Alt-Datei', async () => {
+    const parsed = await parseImport(readFileSync(OLD_FILE_2026), opts);
     const day = parsed.days.find((d) => d.date === '2026-03-18');
     expect(day?.input.intervals).toEqual([{ start: '08:00', end: '12:00' }, { start: '12:30', end: '16:30' }]);
     expect(day?.input.breakMode).toBe('none');
@@ -132,7 +133,7 @@ describe('excel bridge (Python)', () => {
       generateExport({ employeeName: '', months: [{ year: 2026, month: 1, days: [] }] }, { ...opts, pythonBin: 'python-gibt-es-nicht-xyz' }),
     ).rejects.toMatchObject({ status: 500, code: 'INTERNAL' });
     await expect(
-      parseImport(readFileSync(resolve(root, 'Arbeitszeiten_2026.xlsx')), { ...opts, timeoutMs: 1 }),
+      parseImport(await createImportFile(), { ...opts, timeoutMs: 1 }),
     ).rejects.toMatchObject({ status: 500, code: 'INTERNAL' });
     // auch nach Abbruch keine Dateien zurücklassen (Windows: Prozess kann die Datei kurz noch halten)
     await new Promise((r) => setTimeout(r, 1000));
@@ -208,8 +209,8 @@ describe('excel routes (Services gemockt)', () => {
 
   it('POST /import/preview prüft Datei und markiert vorhandene Tage', async () => {
     listDayRecords.mockResolvedValue([record('2026-03-18', {})]);
-    const file = readFileSync(resolve(root, 'Arbeitszeiten_2026.xlsx'));
-    const res = await request(app).post('/api/import/preview').attach('file', file, 'Arbeitszeiten_2026.xlsx');
+    const file = await createImportFile();
+    const res = await request(app).post('/api/import/preview').attach('file', file, 'import.xlsx');
     expect(res.status).toBe(200);
     const d18 = res.body.days.find((d: { date: string }) => d.date === '2026-03-18');
     expect(d18.exists).toBe(true);

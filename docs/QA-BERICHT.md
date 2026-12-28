@@ -2,6 +2,9 @@
 
 Stand: 2026-12-14 · QA-Agent · Grundlage: `docs/ARCHITECTURE.md`, `docs/TESTKONZEPT.md`
 
+> **Nachtrag 2026-12-28:** B-1, B-2, F-1, D-1, H-1, H-3, H-4 und H-5 sind behoben (Tabelle in Abschnitt 3). Offen ist nur H-2,
+> eine fachliche Entscheidung. Die übrigen Abschnitte geben den Stand vom 2026-12-14 wieder.
+
 ## 1. Ergebnis der Testsuites (sequenziell ausgeführt, keine parallelen DB-Läufe)
 
 | Suite | Befehl | Ergebnis |
@@ -53,15 +56,15 @@ Kalenderfunktionen rechnen mit UTC-Mitternacht und verschieben keine Tage.
 | ID | Schwere | Ort | Status |
 |---|---|---|---|
 | F-2 | Mittel | `app/src/server/routes/export.ts:50` → Audit | **behoben** während QA (Filter in `services/audit.ts`), Regressionstest e2e „12a“ |
-| B-1 | Mittel (Testinfrastruktur) | `app/tests/helpers.ts` `resetDatabase`, e2e | offen |
-| B-2 | Niedrig (Testinfrastruktur) | `excel/tests` (feste Dateien in `excel/tests/output/`) | offen |
-| F-1 | Niedrig | `shared/src/defaults.ts:57` `mergeSettings` | offen, `it.fails` |
-| D-1 | Niedrig | `docs/EXCEL.md` fehlt | offen |
-| H-1 | Hinweis | `shared/src/calc.ts` `validateDayInput` (Pausendauer ohne Intervalle) | Verhalten dokumentiert |
-| H-2 | Hinweis | `shared/src/calc.ts` `statusFor`/`computeDay` (Eintrag nur mit Bemerkung) | Verhalten dokumentiert |
-| H-3 | Hinweis | `app/src/server/middleware/error.ts` (413 mit Code `VALIDATION_ERROR`) | Vertragsabweichung |
-| H-4 | Hinweis | Zeitzonenprüfung Frontend ↔ Backend | gering |
-| H-5 | Hinweis | Vertrag nennt `exportRouter` in `app/src/server/excel/index.ts`, tatsächlich `app/src/server/routes/export.ts` | Doku |
+| B-1 | Mittel (Testinfrastruktur) | `app/tests/helpers.ts` `resetDatabase`, e2e | **behoben**: `app/tests/global-setup.ts` sperrt die Test-DB je Lauf (`GET_LOCK`), ein zweiter Lauf wartet |
+| B-2 | Niedrig (Testinfrastruktur) | `excel/tests` (feste Dateien in `excel/tests/output/`) | **behoben**: eigenes temporäres Verzeichnis je Lauf |
+| F-1 | Niedrig | `shared/src/defaults.ts:57` `mergeSettings` | **behoben**: `undefined` wird vor dem Zusammenführen entfernt, Test ist ein normales `it` |
+| D-1 | Niedrig | `docs/EXCEL.md` fehlte | **behoben**: Datei ist vorhanden |
+| H-1 | Hinweis | `shared/src/calc.ts` `validateDayInput` (Pausendauer ohne Intervalle) | **behoben**: Oberfläche sendet ohne Arbeitszeit keine Pausendauer |
+| H-2 | Hinweis | `shared/src/calc.ts` `statusFor`/`computeDay` (Eintrag nur mit Bemerkung) | offen: fachliche Entscheidung, Verhalten dokumentiert |
+| H-3 | Hinweis | `app/src/server/middleware/error.ts` (413 mit Code `VALIDATION_ERROR`) | **behoben**: im Vertrag ergänzt |
+| H-4 | Hinweis | Zeitzonenprüfung Frontend ↔ Backend | **behoben**: beide Seiten prüfen gleich, Aliasse sind erlaubt |
+| H-5 | Hinweis | Vertrag nennt `exportRouter` in `app/src/server/excel/index.ts`, tatsächlich `app/src/server/routes/export.ts` | **behoben**: Vertrag korrigiert |
 
 ### F-2 – Exportzeitraum im Audit-Log (behoben)
 * **Reproduktion:** Benutzer B exportiert `GET /api/export?mode=range&from=2026-11-09&to=2026-11-15`;
@@ -150,11 +153,9 @@ passieren das Frontend, werden aber vom Backend mit 400 abgelehnt. Die Auswahl e
 
 Keine Abweichungen bei Pfaden, Methoden oder Request-Bodies gefunden.
 
-## 6. Empfehlungen (Priorität)
+## 6. Empfehlungen
 
-1. **B-1** Test-DB-Sperre/eigenes Präfix pro Lauf (verhindert sporadisch rote Builds).
-2. **F-2-Nachzug:** `from`/`to` in `routes/export.ts` nicht mehr an `audit()` übergeben.
-3. **B-2** pytest-Ausgaben nach `tmp_path`.
-4. **D-1** `docs/EXCEL.md` anlegen.
-5. **F-1** `mergeSettings` gegen `undefined` härten, danach `it.fails` → `it`.
-6. H-1/H-2 UX-Hinweise, H-3/H-5 Vertrag nachziehen.
+Die Empfehlungen zu B-1, B-2, F-1, D-1, H-1, H-3 und H-5 sind umgesetzt, ebenso der Nachzug zu F-2 (`routes/export.ts`
+übergibt `from`/`to` nicht mehr an `audit()`). Offen:
+
+1. **H-2** Entscheiden, ob ein Tag nur mit Bemerkung weiterhin das volle Tagessoll abzieht.

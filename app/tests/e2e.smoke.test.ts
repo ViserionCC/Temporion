@@ -4,7 +4,7 @@
  *
  * Vorbedingung: .env im Projektroot mit DB-Zugang, Python + openpyxl.
  * Es werden ausschließlich Tabellen mit Präfix "test_" gedroppt/angelegt.
- * Die Excel-Originaldateien werden nur gelesen.
+ * Die Importdatei wird erzeugt (tests/import-file.ts).
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -16,6 +16,7 @@ import type { RequestListener } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DashboardData, DayInput, DaySummary, ImportPreview, PublicUser, UserSettings } from '@azb/shared';
 import { todayInTimeZone } from '@azb/shared';
+import { createImportFile } from './import-file';
 
 const ORIGIN = process.env.APP_ORIGIN ?? 'http://localhost:5173';
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -328,8 +329,8 @@ describe('E2E-Smoke', () => {
     });
   });
 
-  it('10. Import-Vorschau mit Arbeitszeiten_2026.xlsx (nur lesen)', async () => {
-    const r = await send(agentB, 'post', '/api/import/preview', csrfB).attach('file', join(ROOT, 'Arbeitszeiten_2026.xlsx'));
+  it('10. Import-Vorschau einer Excel-Datei', async () => {
+    const r = await send(agentB, 'post', '/api/import/preview', csrfB).attach('file', await createImportFile(), 'import.xlsx');
     expect(r.status, JSON.stringify(r.body).slice(0, 500)).toBe(200);
     const p = r.body as ImportPreview;
     expect(Array.isArray(p.days)).toBe(true);
@@ -473,7 +474,7 @@ describe('E2E-Smoke', () => {
   });
 
   it('15a. Import-Commit der Vorschau (Admin, eigene Daten) – B bleibt unberührt', async () => {
-    const pv = await send(agentA, 'post', '/api/import/preview', csrfA).attach('file', join(ROOT, 'Arbeitszeiten_2026.xlsx'));
+    const pv = await send(agentA, 'post', '/api/import/preview', csrfA).attach('file', await createImportFile(), 'import.xlsx');
     expect(pv.status).toBe(200);
     const preview = pv.body as ImportPreview;
     const days = preview.days.map(({ date, input }) => ({ date, input }));

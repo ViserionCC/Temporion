@@ -186,6 +186,7 @@ describe('Einstellungen', () => {
     expect((await c.put('/api/settings', { accentColor: 'red' })).status).toBe(400);
     expect((await c.put('/api/settings', { theme: 'pink' })).status).toBe(400);
     expect((await c.put('/api/settings', { timezone: 'Mars/Olympus' })).status).toBe(400);
+    expect((await c.put('/api/settings', { timezone: '+01:00' })).status).toBe(400);
     expect((await c.put('/api/settings', { weeklyTargetMinutes: { 1: 2000 } })).status).toBe(400);
     expect((await c.put('/api/settings', { weeklyTargetMinutes: { 8: 10 } })).status).toBe(400);
     expect((await c.put('/api/settings', { unbekannt: true })).status).toBe(400);

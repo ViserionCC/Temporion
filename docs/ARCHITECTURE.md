@@ -49,7 +49,7 @@ arbeitsaufzeichung/
 * Berechnungen ausschließlich über `@azb/shared` (`computeDay`, `buildDaySummaries`, `summarizePeriod`,
   `computeBalance`, `buildDashboard`, `validateDayInput`, `checkOverlapWithNextDay`, `targetForDate`).
 * Fehlerformat (Status ≥ 400): `{ "error": { "code": "...", "message": "deutscher Text", "details"?: ... } }`
-  Codes: `VALIDATION_ERROR` 400, `UNAUTHORIZED` 401, `CSRF_INVALID` 403, `FORBIDDEN` 403, `NOT_FOUND` 404,
+  Codes: `VALIDATION_ERROR` 400 (413 bei zu großer Anfrage), `UNAUTHORIZED` 401, `CSRF_INVALID` 403, `FORBIDDEN` 403, `NOT_FOUND` 404,
   `CONFLICT` 409, `RATE_LIMITED` 429, `REGISTRATION_DISABLED` 403, `INTERNAL` 500.
   Backend wirft `new AppError(status, code, message, details?)` aus `app/src/server/errors.ts`.
   Interne Fehler: keine Stacktraces/SQL an den Client, Logging ohne sensible Daten.
@@ -227,9 +227,8 @@ Nur `ldaps://` oder StartTLS – keine unverschlüsselten Verbindungen. Benutzer
 // app/src/server/excel/index.ts
 export async function generateExport(input: ExcelExportInput): Promise<Buffer>;
 export async function parseImport(file: Buffer): Promise<{ days: Array<{ date: ISODate; input: DayInput }>; warnings: string[] }>; // `exists` setzt der Router
-export const exportRouter: Router; // /api/export (hinter requireAuth)
-export const importRouter: Router; // /api/import (hinter requireAuth)
 ```
+Die Router liegen in `app/src/server/routes/export.ts` (`/api/export`) und `routes/import.ts` (`/api/import`), beide hinter `requireAuth`.
 Python wird über `PYTHON_BIN` als Kindprozess gestartet; Daten per stdin (JSON), Ergebnis als Datei im
 temporären Verzeichnis, danach gelöscht. Die Vorlage wird nie überschrieben.
 

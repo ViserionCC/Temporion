@@ -20,7 +20,6 @@ TEMPLATE = EXCEL_DIR / "templates" / "Arbeitszeitaufzeichnung_Vorlage.xlsx"
 ORIGINAL_TEMPLATE = PROJECT_ROOT / "Arbeitszeitaufzeichung_Vorlage.xlsx"
 OLD_2025 = PROJECT_ROOT / "Arbeitszeiten_2025.xlsx"
 OLD_2026 = PROJECT_ROOT / "Arbeitszeiten_2026.xlsx"
-OUTPUT_DIR = EXCEL_DIR / "tests" / "output"
 
 
 def sha256(path: Path) -> str:
@@ -28,9 +27,9 @@ def sha256(path: Path) -> str:
 
 
 @pytest.fixture(scope="session")
-def output_dir() -> Path:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    return OUTPUT_DIR
+def output_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Eigenes Verzeichnis je Lauf, damit parallele Läufe sich nicht stören (QA-Befund B-2)."""
+    return tmp_path_factory.mktemp("excel-output")
 
 
 @pytest.fixture(scope="session", autouse=True)

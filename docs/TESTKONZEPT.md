@@ -31,9 +31,11 @@ Stand: 2026-12-14 · Verantwortlich: QA-Agent · Grundlage: `docs/ARCHITECTURE.m
   bevor `config.ts` geladen wird). Vor einer Suite werden ausschließlich `test_%`-Tabellen gedroppt
   (`SHOW TABLES LIKE 'test\_%'`), danach `runMigrations()`.
 * Backend-Testdateien laufen sequenziell (`fileParallelism: false`), da sie dieselbe DB teilen.
-  **Es darf nur ein Backend-Testlauf pro Datenbank gleichzeitig laufen** (jeder Lauf droppt alle `test_`-Tabellen,
-  siehe Befund B-1 im QA-Bericht).
+  Mehrere Backend-Testläufe auf derselben Datenbank warten aufeinander: `tests/global-setup.ts` hält je Lauf eine
+  Sperre (`GET_LOCK`), weil jeder Lauf die `test_`-Tabellen neu anlegt.
 * Kein Test startet einen dauerhaften Server – supertest spricht die Hono-App über einen In-Process-Node-Listener an.
+* Die persönlichen Alt-Dateien `Arbeitszeiten_202x.xlsx` liegen nicht im Repository; Tests dagegen werden ohne sie
+  übersprungen. Alle übrigen Importtests nutzen erzeugte Dateien.
 * Die Excel-Originaldateien werden nur gelesen; Exporte entstehen im Temp-Verzeichnis.
 * Testpasswörter sind generierte Werte im Testcode (keine echten Zugangsdaten), Master Key ist ein
   deterministischer Test-Key (`Buffer.alloc(32, 7)`), sofern nicht per `.env` gesetzt.
@@ -68,7 +70,7 @@ Status: Stand 2026-12-14, alle aufgeführten Tests grün (Details und Befunde in
 | Überstunden / Konto | 1, 8 | `calc.test.ts` → „Überstundenkonto mit Startsaldo“; `calc.edge.test.ts` → Block „computeBalance mit Startdatum“; e2e → „8. Dashboard-Werte exakt“ (`balanceMinutes` = Startsaldo 120 − 30) |
 | Excel-Export | 6, 8 | `excel/tests/test_export.py` → `test_month_export_values_and_formulas`, `test_year_export_copies_layout`, `test_midnight_and_break_modes`, `test_absences`, `test_range_export_only_fills_days_in_range`, `test_template_cannot_be_overwritten`; e2e → „9. Excel-Export › Export month/year/range/all …“ (Content-Type, Dateiname, `PK`, Zellwerte per openpyxl) |
 | Erhalt der Formatierungen | 6 | `test_export.py` → `test_month_export_values_and_formulas` und `test_year_export_copies_layout` (`assert_layout_equal`: Schrift, Rahmen, Füllung, Schutz, Zahlenformate, Spaltenbreiten, Ränder, Druckbereich, verbundene Zellen; Kopf-/Fußzeile bytegenau), `test_xml_wellformed_and_zip_valid`, `test_libreoffice_can_open`, `test_libreoffice_one_page_per_month` |
-| Excel-Import | 6, 8 | `excel/tests/test_import.py` → `test_real_files_structure`, `test_real_files_plausible_values`, `test_roundtrip_own_export`, `test_invalid_files`; e2e → „10. Import-Vorschau mit Arbeitszeiten_2026.xlsx“, „15a. Import-Commit …“ |
+| Excel-Import | 6, 8 | `excel/tests/test_import.py` → `test_real_files_structure`, `test_real_files_plausible_values`, `test_roundtrip_own_export`, `test_invalid_files`; e2e → „10. Import-Vorschau einer Excel-Datei“, „15a. Import-Commit …“ |
 | LDAP-Verbindungsprüfung | 5, 7 | `app/tests/ldap.test.ts` (In-Process-Server mit TLS) → „Verbindungstest: alle Schritte erfolgreich, keine Passwörter in Meldungen“, „Verbindungstest: Zertifikatsfehler, falscher Bind, falscher Base DN, falsches Passwort“, „StartTLS gegen Server ohne TLS …“, „LDAPS gegen Klartext-Port …“, „maskiert Filterwerte nach RFC 4515“, „Admin-Router: GET/PUT/Test mit Validierung und ohne Passwortrückgabe“; `app/src/pages/admin/LdapTab.test.tsx` |
 | Akzentfarbe / Einstellungen | 2, 7, 8 | `days.test.ts` → „Einstellungen …“; `app/src/providers/ThemeProvider.test.tsx` → „Akzentfarbe & Theme“; e2e → „5. Einstellungen ändern (Akzentfarbe, Soll)“ |
 

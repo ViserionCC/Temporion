@@ -225,7 +225,8 @@ Zukunftstage Dez. 2026 – März 2027, geplanter Urlaub, März 2026 doppelt). St
   Druckeinstellungen, Ränder, Kopf/Fuß roh-XML-identisch, Blattreihenfolge, Vorlage per Hash unverändert),
   Mehrmonats-/Zeitraum-Export, Mitternacht, Pausenmodi, Abwesenheiten, Import beider Alt-Dateien, synthetische
   Sonderfälle, Rundreise Export→Import, CLI. Mit LibreOffice (falls installiert): CSV-Konvertierung prüft
-  berechnete Werte, PDF-Konvertierung prüft 1 Seite pro Monat. Ausgaben in `excel/tests/output/` (gitignored).
+  berechnete Werte, PDF-Konvertierung prüft 1 Seite pro Monat. Ausgaben in einem temporären
+  Verzeichnis je Lauf (`pytest --basetemp=<ordner>`, um sie anzusehen).
 * `npx vitest run tests/excel-bridge.test.ts` (im `app/`) – Brücke, Mapping, Router mit gemockten Services
   (keine DB nötig).
 * Python-Abhängigkeiten: `excel/requirements.txt` (openpyxl, empfohlen defusedxml, pytest).

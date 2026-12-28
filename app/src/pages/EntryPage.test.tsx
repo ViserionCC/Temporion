@@ -81,6 +81,20 @@ describe('Eingabemaske – Live-Berechnung', () => {
     expect(value('calc-break')).toBe('0:30');
   });
 
+  it('meldet bei Urlaub ohne Arbeitszeit keinen Pausenfehler im Modus „Dauer“', async () => {
+    const user = userEvent.setup();
+    apiMock.mockResolvedValue({});
+    await wrap(<EntryForm date={MONDAY} today="2026-03-10" settings={DEFAULT_SETTINGS} summary={null} />);
+    await user.click(screen.getByRole('radio', { name: 'Dauer' }));
+    expect(screen.getByLabelText('Pausendauer')).toHaveValue(30);
+    await user.type(screen.getByLabelText('Bemerkung'), 'Notiz');
+    expect(screen.queryByText(/Pausendauer ist länger/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Speichern/ }));
+    expect(apiMock).toHaveBeenCalledWith(`/days/${MONDAY}`, expect.objectContaining({
+      body: expect.objectContaining({ intervals: [], breakMode: 'duration', breakMinutes: 0 }),
+    }));
+  });
+
   it('zeigt Validierungsfehler live an', async () => {
     const user = userEvent.setup();
     await wrap(<EntryForm date={MONDAY} today="2026-03-10" settings={DEFAULT_SETTINGS} summary={null} />);
