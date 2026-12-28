@@ -93,6 +93,7 @@ describe('excel bridge (Python)', () => {
       record('2026-03-18', { intervals: [{ start: '08:00', end: '12:00' }, { start: '12:30', end: '16:30' }] }),
       record('2026-03-19', { intervals: [{ start: '22:00', end: '02:00' }] }),
       record('2026-03-27', { absence: { type: 'vacation', creditedMinutes: 330, note: '' } }),
+      record('2026-03-30', { absence: { type: 'doctor', creditedMinutes: null, note: '' } }),
     ];
     const summaries = buildDaySummaries('2026-03-01', '2026-04-30', records, DEFAULT_SETTINGS, '2026-12-14');
     const buf = await generateExport({ employeeName: 'Test Person', months: summariesToMonths(summaries) }, opts);
@@ -106,6 +107,8 @@ describe('excel bridge (Python)', () => {
     expect(byDate['2026-03-19'].intervals).toEqual([{ start: '22:00', end: '02:00' }]);
     // Urlaub: H bleibt leer -> Gutschrift = Sollzeit des Tages
     expect(byDate['2026-03-27'].absence).toEqual({ type: 'vacation', creditedMinutes: null, note: '' });
+    expect(byDate['2026-03-30'].absence?.type).toBe('doctor');
+    expect(byDate['2026-03-30'].absence?.creditedMinutes).toBeGreaterThan(0);
     // Ostermontag 6.4.2026 ohne Eintrag wird als FEIERTAG ausgegeben
     expect(byDate['2026-04-06'].absence?.type).toBe('holiday');
     expect(tempDirs()).toBe(before);

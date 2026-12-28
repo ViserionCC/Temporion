@@ -15,7 +15,7 @@ export type CalendarKind = 'recorded' | 'vacation' | 'sick' | 'holiday' | 'comp_
 /** Darstellungskategorie eines Tages im Kalender */
 export function calendarKind(d: DaySummary): CalendarKind {
   const abs = d.record?.absence?.type;
-  if (abs) return abs === 'holiday' ? 'holiday' : abs;
+  if (abs) return abs === 'doctor' ? 'recorded' : abs; // Arztbesuch zählt wie Arbeitszeit
   if (d.record) return 'recorded';
   if (d.publicHoliday) return 'holiday';
   if (d.status === 'missing') return 'missing';

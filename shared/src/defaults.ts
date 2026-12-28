@@ -49,6 +49,7 @@ export const ACCENT_PRESETS: Array<{ name: string; value: string }> = [
 export const ABSENCE_LABELS = {
   vacation: 'Urlaub',
   sick: 'Krankenstand',
+  doctor: 'Arztbesuch',
   holiday: 'Feiertag',
   comp_time: 'Zeitausgleich',
   other: 'Sonstige Abwesenheit',

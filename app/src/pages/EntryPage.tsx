@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from '@/lib/router';
 import { ChevronLeft, ChevronRight, Clock, CopyPlus, Info, Moon, Plus, Save, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  ABSENCE_LABELS, ABSENCE_TYPES, addDays, computeDay, emptyComputation, formatDateDE, formatMinutes, isValidHHMM,
+  ABSENCE_LABELS, ABSENCE_TYPES, addDays, computeDay, defaultCreditMinutes, emptyComputation, formatDateDE, formatMinutes, isValidHHMM,
   isValidISODate, publicHolidayName, targetForDate, todayInTimeZone, validateDayInput, WEEKDAY_NAMES_DE, weekdayOf,
 } from '@azb/shared';
 import type {
@@ -258,7 +258,8 @@ export function EntryForm({ date, today, settings, summary }: {
   }, [dirty]);
 
   const status = summary?.status;
-  const defaultCredit = form.absenceType === 'comp_time' ? 0 : target;
+  const defaultCredit = form.absenceType === 'none' ? 0 : defaultCreditMinutes(form.absenceType, target, calc.netMinutes);
+  const noteOnly = !input.intervals.length && !input.absence && !!input.note.trim() && target > 0;
 
   return (
     <form
@@ -411,7 +412,7 @@ export function EntryForm({ date, today, settings, summary }: {
 
           {/* Abwesenheit */}
           <Card>
-            <CardHeader title="Abwesenheit" description={feat.compTime ? 'Urlaub, Krankenstand, Feiertag, Zeitausgleich oder Sonstiges.' : 'Urlaub, Krankenstand, Feiertag oder Sonstiges.'} />
+            <CardHeader title="Abwesenheit" description={feat.compTime ? 'Urlaub, Krankenstand, Arztbesuch, Feiertag, Zeitausgleich oder Sonstiges.' : 'Urlaub, Krankenstand, Arztbesuch, Feiertag oder Sonstiges.'} />
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Art" htmlFor="absence-type">
@@ -443,7 +444,7 @@ export function EntryForm({ date, today, settings, summary }: {
                   ) : (
                     <span className="text-[13px] text-muted-foreground">
                       Standard: <span className="font-medium tabular-nums text-foreground">{formatMinutes(defaultCredit)}</span>
-                      {form.absenceType === 'comp_time' ? ' (Zeitausgleich)' : ' (Soll des Tages)'}
+                      {form.absenceType === 'comp_time' ? ' (Zeitausgleich)' : form.absenceType === 'doctor' ? ' (auf das Soll fehlende Zeit)' : ' (Soll des Tages)'}
                     </span>
                   )}
                 </div>
@@ -495,6 +496,12 @@ export function EntryForm({ date, today, settings, summary }: {
                 </p>
                 </>}
               </dl>
+              {noteOnly && (
+                <div className="mt-4 flex gap-2 rounded-lg bg-info-soft px-3 py-2 text-[13px] text-info">
+                  <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>Eine Bemerkung allein zählt als 0 Stunden. Für einen Arztbesuch wählen Sie die Abwesenheit „Arztbesuch“, dann wird die Zeit gutgeschrieben.</span>
+                </div>
+              )}
               {calc.crossesMidnight && (
                 <div className="mt-4 flex gap-2 rounded-lg bg-info-soft px-3 py-2 text-[13px] text-info">
                   <Moon className="mt-0.5 size-4 shrink-0" aria-hidden />

@@ -15,7 +15,7 @@ from azb_excel.common import ExcelError
 from conftest import OLD_2025, OLD_2026, TEMPLATE, run_cli
 
 HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
-ABSENCE_TYPES = {"vacation", "sick", "holiday", "comp_time", "other"}
+ABSENCE_TYPES = {"vacation", "sick", "doctor", "holiday", "comp_time", "other"}
 
 pytestmark = pytest.mark.filterwarnings("ignore::UserWarning")
 
@@ -189,7 +189,7 @@ def test_synthetic_variants(tmp_path):
     assert d["2026-01-06"]["absence"] == {"type": "sick", "creditedMinutes": 480, "note": ""}
     assert d["2026-01-06"]["note"] == "Grippe"
     assert d["2026-01-07"]["absence"] == {"type": "comp_time", "creditedMinutes": 0, "note": ""}
-    assert d["2026-01-08"]["absence"] == {"type": "other", "creditedMinutes": 120, "note": "Arzt"}
+    assert d["2026-01-08"]["absence"] == {"type": "doctor", "creditedMinutes": 120, "note": ""}
     assert "2026-01-09" not in d
     assert d["2026-01-12"]["intervals"] == [{"start": "22:00", "end": "02:00"}]
     assert d["2026-01-14"]["note"] == "nur Notiz"

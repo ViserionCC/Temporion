@@ -14,7 +14,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
-import type { AbsenceType, BreakMode, DayInput, ISODate, TimeRange } from '@azb/shared';
+import { ABSENCE_TYPES, type AbsenceType, type BreakMode, type DayInput, type ISODate, type TimeRange } from '@azb/shared';
 import { getConfig } from '../config';
 import { AppError } from '../errors';
 
@@ -211,7 +211,7 @@ const importOutputSchema = z.object({
         note: z.string(),
         absence: z
           .object({
-            type: z.enum(['vacation', 'sick', 'holiday', 'comp_time', 'other']),
+            type: z.enum(ABSENCE_TYPES as [AbsenceType, ...AbsenceType[]]),
             creditedMinutes: z.number().int().nullable(),
             note: z.string(),
           })

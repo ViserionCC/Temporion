@@ -2,8 +2,7 @@
 
 Stand: 2026-12-14 · QA-Agent · Grundlage: `docs/ARCHITECTURE.md`, `docs/TESTKONZEPT.md`
 
-> **Nachtrag 2026-12-28:** B-1, B-2, F-1, D-1, H-1, H-3, H-4 und H-5 sind behoben (Tabelle in Abschnitt 3). Offen ist nur H-2,
-> eine fachliche Entscheidung. Die übrigen Abschnitte geben den Stand vom 2026-12-14 wieder.
+> **Nachtrag 2026-12-28:** Alle Befunde und Hinweise sind behoben (Tabelle in Abschnitt 3). Die übrigen Abschnitte geben den Stand vom 2026-12-14 wieder.
 
 ## 1. Ergebnis der Testsuites (sequenziell ausgeführt, keine parallelen DB-Läufe)
 
@@ -61,7 +60,7 @@ Kalenderfunktionen rechnen mit UTC-Mitternacht und verschieben keine Tage.
 | F-1 | Niedrig | `shared/src/defaults.ts:57` `mergeSettings` | **behoben**: `undefined` wird vor dem Zusammenführen entfernt, Test ist ein normales `it` |
 | D-1 | Niedrig | `docs/EXCEL.md` fehlte | **behoben**: Datei ist vorhanden |
 | H-1 | Hinweis | `shared/src/calc.ts` `validateDayInput` (Pausendauer ohne Intervalle) | **behoben**: Oberfläche sendet ohne Arbeitszeit keine Pausendauer |
-| H-2 | Hinweis | `shared/src/calc.ts` `statusFor`/`computeDay` (Eintrag nur mit Bemerkung) | offen: fachliche Entscheidung, Verhalten dokumentiert |
+| H-2 | Hinweis | `shared/src/calc.ts` `statusFor`/`computeDay` (Eintrag nur mit Bemerkung) | **behoben**: eigene Abwesenheit „Arztbesuch“ (schreibt die fehlende Zeit gut), Hinweis in der Eingabemaske bei reiner Bemerkung |
 | H-3 | Hinweis | `app/src/server/middleware/error.ts` (413 mit Code `VALIDATION_ERROR`) | **behoben**: im Vertrag ergänzt |
 | H-4 | Hinweis | Zeitzonenprüfung Frontend ↔ Backend | **behoben**: beide Seiten prüfen gleich, Aliasse sind erlaubt |
 | H-5 | Hinweis | Vertrag nennt `exportRouter` in `app/src/server/excel/index.ts`, tatsächlich `app/src/server/routes/export.ts` | **behoben**: Vertrag korrigiert |
@@ -156,6 +155,7 @@ Keine Abweichungen bei Pfaden, Methoden oder Request-Bodies gefunden.
 ## 6. Empfehlungen
 
 Die Empfehlungen zu B-1, B-2, F-1, D-1, H-1, H-3 und H-5 sind umgesetzt, ebenso der Nachzug zu F-2 (`routes/export.ts`
-übergibt `from`/`to` nicht mehr an `audit()`). Offen:
+übergibt `from`/`to` nicht mehr an `audit()`).
 
-1. **H-2** Entscheiden, ob ein Tag nur mit Bemerkung weiterhin das volle Tagessoll abzieht.
+Zu H-2: Ein Arztbesuch zählt in Österreich als bezahlte Dienstverhinderung und wird als Abwesenheit „Arztbesuch“ erfasst.
+Eine reine Bemerkung zählt weiterhin als 0 Stunden, die Eingabemaske weist darauf hin.

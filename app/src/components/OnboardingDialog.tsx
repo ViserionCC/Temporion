@@ -173,7 +173,7 @@ function Wizard({ settings }: { settings: UserSettings }) {
             <PencilLine className="mt-0.5 size-5 shrink-0 text-accent-text" />
             <span><strong>Zeiten eintragen:</strong> Unter „Erfassen“ wählen Sie den Tag und tragen Arbeitsbeginn, Arbeitsende und Pause ein.
               Anwesenheit, Netto- und Differenzzeit sehen Sie sofort. Mehrere Intervalle pro Tag und Arbeit über Mitternacht sind möglich.
-              Urlaub, Krankenstand und Zeitausgleich wählen Sie als Abwesenheit.</span>
+              Urlaub, Krankenstand, Arztbesuch und Zeitausgleich wählen Sie als Abwesenheit.</span>
           </li>
           <li className="flex gap-3">
             <CalendarDays className="mt-0.5 size-5 shrink-0 text-accent-text" />

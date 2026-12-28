@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithRouter } from '@/test-utils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -93,6 +93,26 @@ describe('Eingabemaske – Live-Berechnung', () => {
     expect(apiMock).toHaveBeenCalledWith(`/days/${MONDAY}`, expect.objectContaining({
       body: expect.objectContaining({ intervals: [], breakMode: 'duration', breakMinutes: 0 }),
     }));
+  });
+
+  it('Arztbesuch gleicht die fehlende Zeit aus; reine Bemerkung zeigt einen Hinweis', async () => {
+    const user = userEvent.setup();
+    await wrap(<EntryForm date={MONDAY} today="2026-03-10" settings={DEFAULT_SETTINGS} summary={{
+      date: MONDAY, weekday: 1, publicHoliday: null, status: 'recorded',
+      calc: { presenceMinutes: 0, intervalMinutes: 0, breakMinutes: 0, netMinutes: 0, creditedMinutes: 0, actualMinutes: 0, targetMinutes: 540, diffMinutes: 0, overtimeMinutes: 0, undertimeMinutes: 0, crossesMidnight: false },
+      record: {
+        date: MONDAY, updatedAt: '2026-03-02T18:00:00Z', intervals: [{ start: '08:00', end: '12:00' }],
+        breakMode: 'none', breaks: [], breakMinutes: 0, note: '', absence: { type: 'doctor', creditedMinutes: null, note: '' },
+      },
+    }} />);
+    expect(value('calc-credit')).toBe('5:00');
+    expect(value('calc-diff')).toBe('0:00');
+    expect(screen.queryByText(/Bemerkung allein/)).not.toBeInTheDocument();
+    cleanup();
+
+    await wrap(<EntryForm date={MONDAY} today="2026-03-10" settings={DEFAULT_SETTINGS} summary={null} />);
+    await user.type(screen.getByLabelText('Bemerkung'), 'Arzt');
+    expect(screen.getByText(/Bemerkung allein/)).toBeInTheDocument();
   });
 
   it('zeigt Validierungsfehler live an', async () => {

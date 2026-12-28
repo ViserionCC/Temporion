@@ -16,7 +16,7 @@ Selbst gehostet · Pro Benutzer verschlüsselt (AES-256-GCM) · LDAP / Active Di
 
 **Erfassen & Auswerten**
 - Arbeitsbeginn und -ende, Pausen (als Zeitraum oder Dauer), mehrere Intervalle pro Tag, Arbeit über Mitternacht
-- Abwesenheiten: Urlaub, Krankenstand, Feiertag, Zeitausgleich, Sonstiges
+- Abwesenheiten: Urlaub, Krankenstand, Arztbesuch (fehlende Zeit wird gutgeschrieben), Feiertag, Zeitausgleich, Sonstiges
 - Live-Berechnung von Anwesenheit, Pause, Netto-, Soll- und Differenzzeit sowie Überstunden/Minusstunden
 - Individuelle Sollarbeitszeit pro Wochentag, österreichische Feiertage, Urlaubsjahr ab Eintrittsdatum, automatische Urlaubstage (z. B. 24.12./31.12.)
 - Dashboard mit Tages-, Wochen-, Monats- und Jahreswerten, Überstundenkonto und dezenten Diagrammen

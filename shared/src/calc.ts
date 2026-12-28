@@ -9,7 +9,8 @@
  *    Die Gesamtspanne darf 24 h nicht überschreiten.
  *  - Lücken zwischen Intervallen sind Pausen (wie in der bisherigen Excel-Datei).
  *  - Zusätzliche Pausen: explizit (von–bis, innerhalb eines Intervalls) oder pauschal (Minuten).
- *  - Abwesenheit: Gutschrift = creditedMinutes ?? (Zeitausgleich ? 0 : Soll des Tages).
+ *  - Abwesenheit: Gutschrift = creditedMinutes ?? defaultCreditMinutes (Soll des Tages; Zeitausgleich 0;
+ *    Arztbesuch = auf das Soll fehlende Zeit).
  *  - Ist = Netto + Gutschrift, Differenz = Ist − Soll.
  *  - Ein Eintrag gehört zum Datum seines ersten Arbeitsbeginns.
  */
@@ -177,6 +178,16 @@ export function emptyComputation(target: number): DayComputation {
 }
 
 /** Berechnet einen Tag. input = null -> kein Eintrag (Differenz 0). */
+/**
+ * Standard-Gutschrift einer Abwesenheit. Ein Arztbesuch zählt in Österreich als bezahlte Dienstverhinderung wie
+ * Arbeitszeit: gutgeschrieben wird die auf das Soll fehlende Zeit, Überstunden entstehen dadurch nicht.
+ */
+export function defaultCreditMinutes(type: AbsenceType, targetMinutes: number, netMinutes: number): number {
+  if (type === 'comp_time') return 0;
+  if (type === 'doctor') return Math.max(0, targetMinutes - netMinutes);
+  return targetMinutes;
+}
+
 export function computeDay(input: DayInput | null, targetMinutes: number): DayComputation {
   if (!input) return emptyComputation(targetMinutes);
   const placed = placeIntervals(input.intervals ?? []);
@@ -195,7 +206,7 @@ export function computeDay(input: DayInput | null, targetMinutes: number): DayCo
   const netMinutes = intervalMinutes - explicitBreak;
   let creditedMinutes = 0;
   if (input.absence) {
-    creditedMinutes = input.absence.creditedMinutes ?? (input.absence.type === 'comp_time' ? 0 : targetMinutes);
+    creditedMinutes = input.absence.creditedMinutes ?? defaultCreditMinutes(input.absence.type, targetMinutes, netMinutes);
   }
   const actualMinutes = netMinutes + creditedMinutes;
   const diffMinutes = actualMinutes - targetMinutes;
@@ -229,7 +240,7 @@ export function checkOverlapWithNextDay(day: DayInput, nextDay: DayInput | null)
 }
 
 function statusFor(date: ISODate, today: ISODate, record: DayRecord | null, target: number): DayStatus {
-  if (record) return record.intervals.length ? 'recorded' : record.absence ? 'absence' : 'recorded';
+  if (record) return !record.intervals.length && record.absence && record.absence.type !== 'doctor' ? 'absence' : 'recorded';
   if (date > today) return 'future';
   if (target <= 0) return 'free';
   return date === today ? 'open' : 'missing';

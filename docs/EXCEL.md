@@ -109,7 +109,7 @@ Audit: `audit(req, 'export', undefined, { mode, sheets })` – **keine Datumswer
 | H r | Tagesarbeitszeit in **Dezimalstunden** (z. B. `8`, `5,5`, `8,75`), Formel `=ROUND((MOD(Gr-Fr,1)+MOD(Dr-Cr,1))*24,2)` (MOD für Mitternacht); bei **Urlaub und Feiertag bleibt H leer** (Import: Gutschrift = Sollzeit) | `Standard` |
 | I r | Notizen (Tagesnotiz, Abwesenheitsnotiz, Zusatzinfos, durch „; “ getrennt) | + „an Zellgröße anpassen“ |
 
-Abwesenheit ohne Arbeitszeit: C = `URLAUB` (vacation), `KRANK` (sick), `FEIERTAG` (holiday), `ZA` (comp_time),
+Abwesenheit ohne Arbeitszeit: C = `URLAUB` (vacation), `KRANK` (sick), `ARZT` (doctor), `FEIERTAG` (holiday), `ZA` (comp_time),
 `ABWESEND` (other); H = Gutschrift (`calc.creditedMinutes`) als Wert `[h]:mm`, I = Abwesenheitsnotiz.
 Gesetzlicher Feiertag **ohne Eintrag**: C = `FEIERTAG`, I = Name des Feiertags, H leer (wie in den Alt-Dateien).
 
@@ -174,7 +174,7 @@ Max. 3000 Tage pro Commit (globales JSON-Limit 1 MB). Audit `import.preview` / `
 * **Halbe Einträge** (nur Beginn oder nur Ende, Beginn = Ende): Zeitpaar wird übersprungen, gesammelte Warnung pro
   Blatt. Bleibt am Tag nichts übrig, wird der Tag nicht importiert (betrifft v. a. vorbelegte Zukunftstage `08:00`).
 * **Abwesenheit**: Text in C (oder D = geplant) → `URLAUB`→vacation, `FEIERTAG`/`Feiertag`→holiday,
-  `KRANK`/`KRANKENSTAND`→sick, `ZA`/`ZEITAUSGLEICH`→comp_time, sonstiger Text→other (Text als Abwesenheitsnotiz).
+  `KRANK`/`KRANKENSTAND`→sick, `ARZT`/`ARZTBESUCH`→doctor, `ZA`/`ZEITAUSGLEICH`→comp_time, sonstiger Text→other (Text als Abwesenheitsnotiz).
   `creditedMinutes` = Wert aus H; **Ausnahme Feiertag → `null`** (siehe 4.). Text in Spalte D (geplanter Urlaub)
   wird als Urlaub übernommen, mit Warnung.
 * **Notizen** aus I nur, wenn Text und keine Formel (Wochensummen `=SUM(...)` werden ignoriert). E, J und

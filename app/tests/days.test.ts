@@ -67,6 +67,18 @@ describe('Tage CRUD', () => {
     expect(put.body.record.breaks).toEqual([{ start: '12:00', end: '12:45' }]);
   });
 
+  it('Arztbesuch zählt wie Arbeitszeit (halber Tag gearbeitet)', async () => {
+    const put = await c.put('/api/days/2026-02-02', day({
+      intervals: [{ start: '08:00', end: '12:00' }],
+      absence: { type: 'doctor', creditedMinutes: null, note: '' },
+    }));
+    expect(put.status).toBe(200);
+    expect(put.body.calc.creditedMinutes).toBe(300);
+    expect(put.body.calc.diffMinutes).toBe(0);
+    expect((await c.get('/api/days/2026-02-02')).body.record.absence.type).toBe('doctor');
+    expect((await c.delete('/api/days/2026-02-02')).status).toBe(204);
+  });
+
   it('Zeitraum liefert jeden Tag', async () => {
     const res = await c.get('/api/days?from=2026-03-01&to=2026-03-07');
     expect(res.status).toBe(200);
