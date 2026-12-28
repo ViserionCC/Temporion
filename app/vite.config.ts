@@ -5,6 +5,7 @@ import viteReact from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { loadInfisical } from './src/server/infisical';
 
 // Entwicklung: die .env im Projektroot laden (bereits gesetzte Umgebungsvariablen haben Vorrang).
 // Der Dev-Server läuft auf 5173, nicht auf dem PORT der Produktion (3001) aus der .env.
@@ -13,6 +14,7 @@ if (!process.argv.includes('build')) {
   process.env.PORT ??= '5173';
   const envFile = resolve(import.meta.dirname, '../.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
+  await loadInfisical();
 }
 
 export default defineConfig({

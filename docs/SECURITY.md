@@ -90,6 +90,13 @@ desselben Benutzers denselben Tag betreffen** und – zusammen mit `created_at`/
 
 ## 5. Master Key: Erzeugung und Rotation
 
+### Ablage in Infisical (optional)
+Mit `INFISICAL_*` lädt die App den Master Key beim Start aus Infisical (`app/src/server/infisical.ts`, Einrichtung: README).
+Er liegt dann nicht mehr in der `.env`, wohl aber die Zugangsdaten der Machine Identity: Wer die `.env` lesen kann, kann
+den Schlüssel weiterhin abrufen. Der Gewinn sind Zugriffsprotokoll, Widerruf und zentrale Rotation. Übernommen wird nur
+eine feste Liste von Variablen, Weiterleitungen werden nicht befolgt, Werte erscheinen nicht im Log, und die Zugangsdaten
+werden nach dem Laden aus der Prozessumgebung entfernt. Bei der Rotation (unten) die Werte in Infisical statt in `.env` ändern.
+
 ### Erzeugung (Erstinstallation)
 
 1. `npm run genkey` ausführen – gibt 32 zufällige Bytes als Base64 (44 Zeichen) aus.

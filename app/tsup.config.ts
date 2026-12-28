@@ -1,9 +1,9 @@
 import { defineConfig } from 'tsup';
 
 // Kommandozeilenwerkzeuge (Migration, Master-Key-Rotation) als eigenständige Dateien neben dem Server-Build:
-//   .output/cli/migrate.mjs, .output/cli/rotate-master-key.mjs
+//   .output/cli/migrate.mjs, .output/cli/rotate-master-key.mjs, .output/cli/infisical.mjs (Vorlader für den Server)
 export default defineConfig({
-  entry: { migrate: 'src/server/db/migrate-cli.ts', 'rotate-master-key': 'scripts/rotate-master-key.ts' },
+  entry: { infisical: 'src/server/infisical-preload.ts', migrate: 'src/server/db/migrate-cli.ts', 'rotate-master-key': 'scripts/rotate-master-key.ts' },
   format: ['esm'],
   target: 'node20',
   platform: 'node',

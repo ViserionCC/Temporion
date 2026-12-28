@@ -155,6 +155,27 @@ Alle Einstellungen kommen aus Umgebungsvariablen. Es gibt keine Zugangsdaten im 
 
 Vorlagen: [`.env.example`](.env.example) (ohne Docker) und [`.env.docker.example`](.env.docker.example) (Docker).
 
+### Secrets aus Infisical laden (optional)
+
+Statt `MASTER_KEY` und Datenbankzugang in der `.env` zu halten, kann die App sie beim Start aus [Infisical](https://infisical.com) lesen (Cloud oder selbst gehostet).
+
+1. In Infisical im Projekt die Secrets mit denselben Namen wie oben anlegen, z. B. `MASTER_KEY`, `MASTER_KEY_ID`, `DB_PASSWORD`.
+   **Bei einer bestehenden Installation genau den bisherigen `MASTER_KEY` übernehmen**, sonst sind die Daten nicht lesbar.
+2. Eine **Machine Identity** mit *Universal Auth* erstellen und ihr nur Leserechte auf dieses Projekt, diese Umgebung und diesen Pfad geben.
+3. In `.env` eintragen und die App neu starten:
+
+| Variable | Bedeutung | Standard |
+|---|---|---|
+| `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` · `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` | Zugangsdaten der Machine Identity | – |
+| `INFISICAL_PROJECT_ID` | Projekt-ID | – |
+| `INFISICAL_ENVIRONMENT` · `INFISICAL_SECRET_PATH` | Umgebung (Slug) und Ordner | `prod` · `/` |
+| `INFISICAL_DOMAIN` | Adresse, z. B. `https://eu.infisical.com` oder die eigene Instanz | `https://us.infisical.com` |
+
+- Übernommen werden `APP_ORIGIN`, `TRUST_PROXY`, `COOKIE_SECURE`, `SESSION_TTL_HOURS`, `LOG_LEVEL`, `DB_*` und `MASTER_*`. Werte aus Infisical haben **Vorrang** vor der `.env`, alles andere wird ignoriert.
+- Ist Infisical beim Start nicht erreichbar oder der Zugang ungültig, startet die App nicht. Eine laufende App braucht Infisical nicht. Geänderte Werte gelten nach einem Neustart.
+- Docker: `DB_PASSWORD` und `DB_ROOT_PASSWORD` braucht auch der mitgelieferte Datenbank-Container, sie bleiben daher in der `.env`. `MASTER_KEY` kann dort leer bleiben. Mit eigener Datenbank kann auch `DB_PASSWORD` nach Infisical.
+- Den `MASTER_KEY` weiterhin zusätzlich außerhalb von Infisical sichern.
+
 ---
 
 ## Sicherheit

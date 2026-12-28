@@ -8,8 +8,12 @@
  *   3. npm run rotate-master-key   (Docker: docker compose exec app node .output/cli/rotate-master-key.mjs)
  *   4. Wenn "Verbleibend unter altem Key: 0": MASTER_KEYS_PREVIOUS leeren, App neu starten
  */
-import { closeDb } from '../src/server/db';
-import { getEncryptionStatus, initCrypto, rotateMasterKey } from '../src/server/crypto/index';
+import { loadInfisicalOrExit } from '../src/server/infisical';
+
+await loadInfisicalOrExit();
+// Erst danach laden: diese Module lesen beim Import die Konfiguration
+const { closeDb } = await import('../src/server/db');
+const { getEncryptionStatus, initCrypto, rotateMasterKey } = await import('../src/server/crypto/index');
 
 async function main(): Promise<void> {
   initCrypto();

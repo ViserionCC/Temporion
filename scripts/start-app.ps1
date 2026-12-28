@@ -12,7 +12,7 @@ function Test-Health {
 
 if (-not (Test-Health)) {
   if (-not (Test-Path (Join-Path $root '.env'))) { throw '.env fehlt (siehe README, Abschnitt Datenbank und Master Key).' }
-  if (-not (Test-Path (Join-Path $root 'app\.output\server\index.mjs'))) {
+  if (-not (Test-Path (Join-Path $root 'app\.output\cli\infisical.mjs'))) {
     & npm run build | Out-Null
   }
   # MySQL (XAMPP) starten, falls nicht aktiv
@@ -31,7 +31,7 @@ if (-not (Test-Health)) {
   $env:COOKIE_SECURE = 'false'   # lokal über http; hinter HTTPS auf true setzen
   $env:APP_ORIGIN = $url
   $env:PORT = "$port"
-  Start-Process node -ArgumentList '--env-file=.env', 'app/.output/server/index.mjs' -WorkingDirectory $root -WindowStyle Hidden `
+  Start-Process node -ArgumentList '--env-file=.env', '--import', './app/.output/cli/infisical.mjs', 'app/.output/server/index.mjs' -WorkingDirectory $root -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $root 'server.out.log') -RedirectStandardError (Join-Path $root 'server.err.log')
   for ($i = 0; $i -lt 40 -and -not (Test-Health); $i++) { Start-Sleep -Milliseconds 500 }
   if (-not (Test-Health)) { throw "Server startet nicht. Siehe server.err.log in $root" }

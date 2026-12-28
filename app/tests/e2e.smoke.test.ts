@@ -377,7 +377,8 @@ describe('E2E-Smoke', () => {
     for (const url of urls) {
       const r = await agentA.get(url);
       expect(r.status, url).toBe(200);
-      const text = JSON.stringify(r.body);
+      // Uhrzeit von Zeitstempeln ausnehmen: „…T17:06:00.123Z“ enthielte sonst zufällig „06:00“
+      const text = JSON.stringify(r.body).replace(/T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, 'T');
       for (const f of forbidden) expect(text.includes(f), `${url} enthält "${f}"`).toBe(false);
     }
     const users = (await agentA.get('/api/admin/users')).body as Array<Record<string, unknown>>;

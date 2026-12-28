@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite dev --port 5173",
     "build": "vite build && tsup",
-    "start": "node --env-file-if-exists=../.env .output/server/index.mjs",
+    "start": "node --env-file-if-exists=../.env --import ./.output/cli/infisical.mjs .output/server/index.mjs",
     "migrate": "node --env-file-if-exists=../.env .output/cli/migrate.mjs",
     "rotate-master-key": "node --env-file-if-exists=../.env .output/cli/rotate-master-key.mjs",
     "test": "vitest run",
