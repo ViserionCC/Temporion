@@ -35,8 +35,8 @@ export async function migrationStatus(): Promise<{ completed: string[]; pending:
   };
 }
 
-/** Führt alle ausstehenden Migrationen aus; liefert deren Namen. */
-export async function runMigrations(): Promise<string[]> {
+/** Führt alle ausstehenden Migrationen aus (optional nur bis einschließlich `upTo`, für Tests); liefert deren Namen. */
+export async function runMigrations(opts: { upTo?: string } = {}): Promise<string[]> {
   await ensureLedger();
   // Ein Lock gilt pro Verbindung – deshalb eine feste Verbindung für den ganzen Lauf.
   const conn = await pool.getConnection();
@@ -49,10 +49,14 @@ export async function runMigrations(): Promise<string[]> {
       const batch = Number((b as Array<{ next: number }>)[0]?.next ?? 1);
       const ran: string[] = [];
       for (const m of migrations) {
-        if (done.has(m.name)) continue;
+        if (done.has(m.name)) {
+          if (m.name === opts.upTo) break;
+          continue;
+        }
         for (const statement of m.statements) await conn.query(statement.replaceAll('{p}', prefix()));
         await conn.query(`INSERT INTO \`${ledger()}\` (name, batch, migration_time) VALUES (?, ?, UTC_TIMESTAMP())`, [m.name, batch]);
         ran.push(m.name);
+        if (m.name === opts.upTo) break;
       }
       return ran;
     } finally {
