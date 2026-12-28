@@ -13,3 +13,9 @@ backend/tmp/
 
 # Persönliche Excel-Dateien im Projektstamm nie einchecken (die Vorlage der App liegt in excel/templates/)
 /*.xlsx
+
+# TanStack Start / Nitro
+app/.output/
+app/.nitro/
+app/.tanstack/
+app/dist/

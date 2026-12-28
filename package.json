@@ -3,7 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "description": "Persönliche Arbeitszeiterfassung mit verschlüsselter Speicherung und Excel-Export",
-  "workspaces": ["shared", "backend", "frontend"],
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend",
+    "app"
+  ],
   "scripts": {
     "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w frontend && npm run build -w backend",
@@ -12,11 +17,17 @@
     "test": "npm run test -w shared && npm run test -w backend && npm run test -w frontend && npm run test:excel",
     "test:excel": "python -m pytest excel/tests -q",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w backend && npm run typecheck -w frontend",
-    "genkey": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\""
+    "genkey": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\"",
+    "dev:app": "npm run dev -w @azb/app",
+    "build:app": "npm run build -w @azb/app",
+    "test:app": "npm run test -w @azb/app",
+    "typecheck:app": "npm run typecheck -w @azb/app"
   },
   "devDependencies": {
     "concurrently": "^9.0.0",
     "typescript": "^5.7.0"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }
