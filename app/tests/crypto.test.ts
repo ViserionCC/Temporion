@@ -354,6 +354,38 @@ describe('Benutzerverschlüsselung (DB)', () => {
     expect(await decryptForUser(u, env, `work_entries:${u}:x`)).toEqual({ geheim: 42 });
   });
 
+  it('Master-Key-Rotation erfasst auch Vorlagen der Organisation (org_templates)', async () => {
+    const original = { key: process.env.MASTER_KEY!, id: process.env.MASTER_KEY_ID! };
+    const id = randomBytes(18).toString('hex').slice(0, 36);
+    const aadP = `org_templates:${id}:payload`;
+    const aadF = `org_templates:${id}:file`;
+    await raw(tbl('org_templates')).insert({
+      id,
+      payload_enc: systemEncrypt(JSON.stringify({ name: 'Rotationsvorlage', mapping: null }), aadP),
+      file_enc: systemEncrypt('QUJD', aadF),
+    });
+    const newKey = randomBytes(32).toString('base64');
+    const newId = 'rot-tpl';
+    try {
+      setKeys({ MASTER_KEY: newKey, MASTER_KEY_ID: newId, MASTER_KEYS_PREVIOUS: `${original.id}:${original.key}` });
+      initCrypto();
+      const r = await rotateMasterKey();
+      expect(r.systemReencrypted).toBeGreaterThanOrEqual(2);
+      // nur noch der neue Key konfiguriert ⇒ Vorlage (Zuordnung und Datei) bleibt lesbar
+      setKeys({ MASTER_KEY: newKey, MASTER_KEY_ID: newId, MASTER_KEYS_PREVIOUS: '' });
+      initCrypto();
+      const row = await raw(tbl('org_templates')).where({ id }).first();
+      expect(JSON.parse(systemDecrypt(row.payload_enc, aadP)).name).toBe('Rotationsvorlage');
+      expect(systemDecrypt(row.file_enc, aadF)).toBe('QUJD');
+    } finally {
+      setKeys({ MASTER_KEY: original.key, MASTER_KEY_ID: original.id, MASTER_KEYS_PREVIOUS: `${newId}:${newKey}` });
+      initCrypto();
+      await rotateMasterKey();
+      restoreKeys();
+      await raw(tbl('org_templates')).where({ id }).delete();
+    }
+  });
+
   it('getEncryptionStatus liefert Vertragsstruktur', async () => {
     const s = await getEncryptionStatus();
     expect(s.algorithm).toBe('AES-256-GCM');

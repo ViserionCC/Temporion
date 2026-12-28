@@ -5,7 +5,7 @@
  * Ablauf (siehe docs/SECURITY.md):
  *   1. Neuen Key erzeugen (npm run genkey)
  *   2. .env: MASTER_KEY=<neu>, MASTER_KEY_ID=<neue id>, MASTER_KEYS_PREVIOUS=<alte id>:<alter key>
- *   3. npm run rotate-master-key   (Docker: docker compose exec app node cli/rotate-master-key.js)
+ *   3. npm run rotate-master-key   (Docker: docker compose exec app node .output/cli/rotate-master-key.mjs)
  *   4. Wenn "Verbleibend unter altem Key: 0": MASTER_KEYS_PREVIOUS leeren, App neu starten
  */
 import { closeDb } from '../src/server/db';

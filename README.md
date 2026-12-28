@@ -104,7 +104,7 @@ Das Container-Dateisystem ist schreibgeschützt, der Prozess läuft als Nicht-Ro
 
 ## Installation ohne Docker
 
-**Voraussetzungen:** Node.js ≥ 20, Python ≥ 3.10, MySQL/MariaDB.
+**Voraussetzungen:** Node.js ≥ 22.9, Python ≥ 3.10, MySQL/MariaDB.
 
 ```powershell
 npm install

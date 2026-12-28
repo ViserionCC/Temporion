@@ -2,8 +2,7 @@
  * Hono-App der REST-API (/api/*). Läuft in TanStack Start (Server-Route `api.$`) und in den Tests.
  * Reihenfolge: Kontext/Header/Logging → Body-Limit → Rate-Limit → CSRF → Router → 404 → Fehlerbehandlung.
  */
-import { Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { getConfig } from './config';
 import { logger } from './logger';
 import { securityHeaderMap } from './security/headers';
@@ -31,8 +30,30 @@ const JSON_LIMIT = 1024 * 1024;
 const UPLOAD_LIMIT = 6 * 1024 * 1024; // 5 MB Datei + multipart-Overhead
 const UPLOAD_PATHS = [/^\/api\/import\/preview$/, /^\/api\/admin\/templates$/, /^\/api\/admin\/branding\/logo$/];
 
-const tooLarge = (c: import('hono').Context) =>
-  c.json({ error: { code: 'VALIDATION_ERROR', message: 'Die Anfrage ist zu groß.' } }, 413);
+const tooLarge = (c: Context) => c.json({ error: { code: 'VALIDATION_ERROR', message: 'Die Anfrage ist zu groß.' } }, 413);
+
+/**
+ * Größenbegrenzung über den Header `Content-Length` (Node liest genau so viele Bytes). Bewusst nicht Honos
+ * `bodyLimit`: Es baut für Anfragen ohne Content-Length (z. B. `DELETE` aus dem Browser) ein neues `Request`
+ * aus dem Request-Objekt des Servers, was unter Nitro fehlschlägt. Chunked-Uploads ohne Länge werden abgelehnt,
+ * damit nie unbegrenzt gelesen wird.
+ */
+export const limitBody: MiddlewareHandler = async (c, next) => {
+  const method = c.req.method;
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return next();
+  const max = UPLOAD_PATHS.some((re) => re.test(c.req.path)) ? UPLOAD_LIMIT : JSON_LIMIT;
+  const raw = c.req.header('content-length');
+  if (raw === undefined) {
+    if (c.req.header('transfer-encoding')) {
+      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Die Anfrage muss ihre Länge angeben (Content-Length).' } }, 411);
+    }
+    return next(); // kein Inhalt
+  }
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Ungültige Inhaltslänge.' } }, 400);
+  if (n > max) return tooLarge(c);
+  return next();
+};
 
 export function createApp(): Hono<AppEnv> {
   getConfig();
@@ -51,10 +72,7 @@ export function createApp(): Hono<AppEnv> {
       logger[level]({ method: c.req.method, path: c.req.path, status }, 'request');
     }
   });
-  api.use('*', async (c, next) => {
-    const isUpload = UPLOAD_PATHS.some((re) => re.test(c.req.path));
-    return bodyLimit({ maxSize: isUpload ? UPLOAD_LIMIT : JSON_LIMIT, onError: tooLarge })(c, next);
-  });
+  api.use('*', limitBody);
   api.use('*', apiLimiter);
   api.use('*', csrfProtection);
 
