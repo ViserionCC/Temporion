@@ -7,13 +7,17 @@
  * Inline-Styles erlauben kein Ausführen von Skripten; das Restrisiko (CSS-Injection) ist gering,
  * da React Inhalte escaped. img-src 'self' data:, connect-src 'self' (nur eigene API),
  * frame-ancestors 'none' (Clickjacking), object-src 'none', base-uri 'self', form-action 'self'.
- * HSTS nur in production (sonst würde localhost dauerhaft auf HTTPS gezwungen).
+ * HSTS und `upgrade-insecure-requests` nur in production **und** wenn APP_ORIGIN mit https beginnt: Läuft die App
+ * bewusst über http (z. B. im LAN ohne Proxy), würde der Browser sonst Skripte und API-Aufrufe auf https umschreiben
+ * und eine leere Seite zeigen; HSTS würde den Host dauerhaft auf https zwingen.
  */
 import { getConfig } from '../config';
 
 /** Alle Sicherheits-Header als Name→Wert. `nonce` erlaubt die Inline-Skripte der HTML-Seite. */
-export function securityHeaderMap(opts: { nonce?: string; production?: boolean } = {}): Record<string, string> {
-  const production = opts.production ?? getConfig().NODE_ENV === 'production';
+export function securityHeaderMap(opts: { nonce?: string; production?: boolean; https?: boolean } = {}): Record<string, string> {
+  const config = getConfig();
+  const production = opts.production ?? config.NODE_ENV === 'production';
+  const strictTransport = production && (opts.https ?? /^https:/i.test(config.APP_ORIGIN));
   const script = ["'self'", ...(opts.nonce ? [`'nonce-${opts.nonce}'`] : [])].join(' ');
   const csp = [
     "default-src 'self'",
@@ -27,12 +31,12 @@ export function securityHeaderMap(opts: { nonce?: string; production?: boolean }
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    ...(production ? ['upgrade-insecure-requests'] : []),
+    ...(strictTransport ? ['upgrade-insecure-requests'] : []),
   ].join('; ');
   return {
     'Content-Security-Policy': csp,
     'Referrer-Policy': 'no-referrer',
-    ...(production ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
+    ...(strictTransport ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
     'X-Frame-Options': 'DENY',
     'X-Content-Type-Options': 'nosniff',
     'X-DNS-Prefetch-Control': 'off',

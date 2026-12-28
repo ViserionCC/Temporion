@@ -113,7 +113,7 @@ Copy-Item .env.example .env        # Linux/macOS: cp .env.example .env
 npm run genkey                     # Ausgabe als MASTER_KEY in .env eintragen
 ```
 
-`.env` anpassen (Datenbankzugang, `MASTER_KEY`). Die Datei enthält Zugangsdaten und Schlüssel, ist in `.gitignore` eingetragen und darf **nie** eingecheckt werden.
+`.env` anpassen (Datenbankzugang, `MASTER_KEY`). Für `npm start` setzen Sie `APP_ORIGIN=http://localhost:3001` (für `npm run dev` bleibt es `http://localhost:5173`); der CSRF-Schutz lehnt Anmeldungen von einer anderen Adresse ab. Die Datei enthält Zugangsdaten und Schlüssel, ist in `.gitignore` eingetragen und darf **nie** eingecheckt werden.
 
 ```powershell
 npm run dev                        # Entwicklung (Hot Reload): Oberfläche + API auf http://localhost:5173
@@ -194,6 +194,7 @@ Wiederherstellung: Datenbank einspielen, mit **demselben** Master Key starten. E
 docker compose pull && docker compose up -d
 
 # ohne Docker
+# laufende App vorher beenden (sonst kann der Build die Programmdateien nicht ersetzen)
 git pull && npm install && python -m pip install -r excel/requirements.txt
 npm run build && npm start
 ```

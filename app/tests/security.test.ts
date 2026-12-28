@@ -3,6 +3,7 @@ import { getRequestListener } from '@hono/node-server';
 import { Hono } from 'hono';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { resetConfigCache } from '../src/server/config';
 import { errorHandler } from '../src/server/middleware/error';
 import type { AppEnv } from '../src/server/http/ctx';
 import {
@@ -211,11 +212,37 @@ describe('Security-Header', () => {
     expect(h['X-Content-Type-Options']).toBe('nosniff');
   });
 
-  it('erlaubt Inline-Skripte nur mit Nonce und erzwingt in production HSTS', () => {
-    const h = securityHeaderMap({ production: true, nonce: 'abc123' });
+  it('erlaubt Inline-Skripte nur mit Nonce und erzwingt in production über https HSTS', () => {
+    const h = securityHeaderMap({ production: true, https: true, nonce: 'abc123' });
+    expect(h['Content-Security-Policy']).toContain('upgrade-insecure-requests');
     expect(h['Content-Security-Policy']).toContain("script-src 'self' 'nonce-abc123'");
     expect(h['Content-Security-Policy']).not.toMatch(/script-src[^;]*unsafe-inline/);
     expect(h['Strict-Transport-Security']).toContain('max-age=31536000');
+  });
+});
+
+describe('Security-Header über http', () => {
+  it('sendet in production ohne https weder HSTS noch upgrade-insecure-requests (sonst bleibt die Seite im LAN leer)', () => {
+    const h = securityHeaderMap({ production: true, https: false, nonce: 'n' });
+    expect(h['Strict-Transport-Security']).toBeUndefined();
+    expect(h['Content-Security-Policy']).not.toContain('upgrade-insecure-requests');
+    expect(h['Content-Security-Policy']).toContain("script-src 'self' 'nonce-n'");
+  });
+
+  it('leitet https aus APP_ORIGIN ab', () => {
+    const original = process.env.APP_ORIGIN;
+    try {
+      process.env.APP_ORIGIN = 'https://zeit.example.org';
+      resetConfigCache();
+      expect(securityHeaderMap({ production: true })['Strict-Transport-Security']).toBeDefined();
+      process.env.APP_ORIGIN = 'http://192.168.1.20:3001';
+      resetConfigCache();
+      expect(securityHeaderMap({ production: true })['Strict-Transport-Security']).toBeUndefined();
+    } finally {
+      if (original === undefined) delete process.env.APP_ORIGIN;
+      else process.env.APP_ORIGIN = original;
+      resetConfigCache();
+    }
   });
 });
 

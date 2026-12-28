@@ -8,9 +8,12 @@ import { resolve } from 'node:path';
 
 // Entwicklung: die .env im Projektroot laden (bereits gesetzte Umgebungsvariablen haben Vorrang).
 // Der Dev-Server läuft auf 5173, nicht auf dem PORT der Produktion (3001) aus der .env.
-if (!process.argv.includes('build')) process.env.PORT ??= '5173';
-const envFile = resolve(import.meta.dirname, '../.env');
-if (existsSync(envFile)) process.loadEnvFile(envFile);
+// Beim Bauen wird die .env bewusst nicht geladen (keine Geheimnisse in der Build-Umgebung).
+if (!process.argv.includes('build')) {
+  process.env.PORT ??= '5173';
+  const envFile = resolve(import.meta.dirname, '../.env');
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
+}
 
 export default defineConfig({
   server: { port: 5173 },
