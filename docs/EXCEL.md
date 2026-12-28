@@ -1,7 +1,7 @@
 # Excel-Modul: Export & Import
 
-Eigentümer: Excel-Agent. Code: `excel/azb_excel/` (Python 3 + openpyxl), Node-Brücke `backend/src/excel/`,
-Router `backend/src/routes/export.ts` und `backend/src/routes/import.ts`.
+Eigentümer: Excel-Agent. Code: `excel/azb_excel/` (Python 3 + openpyxl), Node-Brücke `app/src/server/excel/`,
+Router `app/src/server/routes/export.ts` und `app/src/server/routes/import.ts`.
 
 ## 1. Analyse der Dateien
 
@@ -68,8 +68,8 @@ ergänzt daher keine Summe.
 
 ### 2.1 Ablauf
 1. Backend (`GET /api/export`) lädt Einträge (`listDayRecords`) und Einstellungen (`getUserSettings`), berechnet
-   mit `buildDaySummaries` (`@azb/shared`) und gruppiert pro Monat (`summariesToMonths`, `backend/src/excel/mapping.ts`).
-2. `generateExport()` (`backend/src/excel/bridge.ts`) startet `PYTHON_BIN excel/azb_excel/cli.py export`
+   mit `buildDaySummaries` (`@azb/shared`) und gruppiert pro Monat (`summariesToMonths`, `app/src/server/excel/mapping.ts`).
+2. `generateExport()` (`app/src/server/excel/bridge.ts`) startet `PYTHON_BIN excel/azb_excel/cli.py export`
    (ohne Shell, cwd `excel/`, Timeout 60 s), JSON per stdin, Ausgabe in `os.tmpdir()/azb-excel-XXXX/export.xlsx`;
    Datei wird gelesen, das Temp-Verzeichnis danach gelöscht. stderr geht nie an den Client.
 3. Python lädt die Vorlage, **befüllt** sie (nicht nachgebaut) und speichert. Danach Nachbearbeitung des XML:
@@ -151,7 +151,7 @@ Python rechnet nicht selbst; es erzeugt die Formel, wertet sie nach und schreibt
 ```
 Ausgabe stdout: `{"ok": true, "sheets": [...], "outputPath": "..."}`. Exit-Codes: 0 ok, 2 fachlicher Fehler
 (`EXCEL_ERROR: <deutsche Meldung ohne Daten>` auf stderr), 1 intern (nur Fehlertyp), 64 falscher Aufruf.
-TypeScript-Typen: `ExcelExportInput`/`ExcelExportMonth`/`ExcelExportDay` in `backend/src/excel/bridge.ts`.
+TypeScript-Typen: `ExcelExportInput`/`ExcelExportMonth`/`ExcelExportDay` in `app/src/server/excel/bridge.ts`.
 
 ## 3. Import
 
@@ -226,7 +226,7 @@ Zukunftstage Dez. 2026 – März 2027, geplanter Urlaub, März 2026 doppelt). St
   Mehrmonats-/Zeitraum-Export, Mitternacht, Pausenmodi, Abwesenheiten, Import beider Alt-Dateien, synthetische
   Sonderfälle, Rundreise Export→Import, CLI. Mit LibreOffice (falls installiert): CSV-Konvertierung prüft
   berechnete Werte, PDF-Konvertierung prüft 1 Seite pro Monat. Ausgaben in `excel/tests/output/` (gitignored).
-* `npx vitest run test/excel-bridge.test.ts` (im `backend/`) – Brücke, Mapping, Router mit gemockten Services
+* `npx vitest run tests/excel-bridge.test.ts` (im `app/`) – Brücke, Mapping, Router mit gemockten Services
   (keine DB nötig).
 * Python-Abhängigkeiten: `excel/requirements.txt` (openpyxl, empfohlen defusedxml, pytest).
 * Manuell: `cd excel && python -m azb_excel.export < eingabe.json`,

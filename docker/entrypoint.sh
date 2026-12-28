@@ -7,6 +7,6 @@ if [ -z "$MASTER_KEY" ]; then
   exit 1
 fi
 echo "Datenbank-Migrationen …"
-node backend/dist/migrate.js
+node .output/cli/migrate.mjs
 echo "Server startet auf Port ${PORT:-3001}"
-exec node backend/dist/server.js
+exec node .output/server/index.mjs

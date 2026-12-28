@@ -5,11 +5,11 @@
  * Ablauf (siehe docs/SECURITY.md):
  *   1. Neuen Key erzeugen (npm run genkey)
  *   2. .env: MASTER_KEY=<neu>, MASTER_KEY_ID=<neue id>, MASTER_KEYS_PREVIOUS=<alte id>:<alter key>
- *   3. npm run rotate-master-key -w backend
+ *   3. npm run rotate-master-key   (Docker: docker compose exec app node cli/rotate-master-key.js)
  *   4. Wenn "Verbleibend unter altem Key: 0": MASTER_KEYS_PREVIOUS leeren, App neu starten
  */
-import { db } from '../src/db/knex';
-import { getEncryptionStatus, initCrypto, rotateMasterKey } from '../src/crypto/index';
+import { closeDb } from '../src/server/db';
+import { getEncryptionStatus, initCrypto, rotateMasterKey } from '../src/server/crypto/index';
 
 async function main(): Promise<void> {
   initCrypto();
@@ -27,10 +27,10 @@ async function main(): Promise<void> {
 }
 
 main()
-  .then(() => db.destroy())
+  .then(() => closeDb())
   .catch(async (err: unknown) => {
     // Nur die Meldung ausgeben – niemals Schlüsselmaterial oder Umgebungsvariablen.
     console.error(`Rotation fehlgeschlagen: ${err instanceof Error ? err.message : String(err)}`);
-    await db.destroy().catch(() => undefined);
+    await closeDb().catch(() => undefined);
     process.exitCode = 1;
   });

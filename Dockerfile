@@ -1,24 +1,20 @@
 # syntax=docker/dockerfile:1
 # ---------------------------------------------------------------------------
-# Temporion (Arbeitszeiterfassung) – Container-Image (Frontend + API + Excel-Export in einem)
+# Temporion (Arbeitszeiterfassung) – Container-Image (Oberfläche + API + Excel-Export in einem)
 #   docker build -t temporion .
 # Die Datenbank (MySQL/MariaDB) ist NICHT enthalten – siehe docker-compose.yml.
 # ---------------------------------------------------------------------------
 
-# ---- 1. Build: Frontend (Vite) und Backend (tsup) bauen -------------------
+# ---- 1. Build: TanStack Start (Vite/Nitro) und Kommandozeilenwerkzeuge (tsup) bauen -------
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY shared/package.json shared/
-COPY backend/package.json backend/
-COPY frontend/package.json frontend/
+COPY app/package.json app/
 RUN npm ci
 COPY shared shared
-COPY backend backend
-COPY frontend frontend
-RUN npm run build
-# Nur Produktions-Abhängigkeiten des Backends für das Laufzeit-Image
-RUN rm -rf node_modules && npm ci --omit=dev --workspace=backend
+COPY app app
+RUN npm run build -w @azb/app
 
 # ---- 2. Laufzeit ------------------------------------------------------------
 FROM node:22-bookworm-slim AS runtime
@@ -36,11 +32,8 @@ RUN python3 -m venv /opt/venv \
  && rm /tmp/requirements.txt
 
 WORKDIR /app
-COPY --from=build /app/package.json /app/package-lock.json ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/backend/package.json backend/package.json
-COPY --from=build /app/backend/dist backend/dist
-COPY --from=build /app/frontend/dist frontend/dist
+# Nitro liefert den Server samt benötigten Abhängigkeiten in .output (kein node_modules nötig)
+COPY --from=build /app/app/.output .output
 COPY excel/azb_excel excel/azb_excel
 COPY excel/templates excel/templates
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh

@@ -45,11 +45,13 @@ Selbst gehostet · Pro Benutzer verschlüsselt (AES-256-GCM) · LDAP / Active Di
 
 | Bereich | Technik |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, Radix UI, Recharts, TanStack Query |
-| Backend | Node.js, TypeScript, Express 5 (REST), knex, Argon2id, ldapts |
+| Framework | [TanStack Start](https://tanstack.com/start) (TanStack Router, Vite, Nitro), React 19, TypeScript |
+| Oberfläche | Tailwind CSS v4, Radix UI, Recharts, TanStack Query |
+| API | REST unter `/api` mit [Hono](https://hono.dev), Argon2id, ldapts |
+| Datenzugriff | [Drizzle ORM](https://orm.drizzle.team) (mysql2) mit versionierten SQL-Migrationen |
 | Datenbank | MySQL ≥ 8 / MariaDB ≥ 10.4 |
 | Excel | Python 3 + openpyxl (befüllt die Originalvorlage) |
-| Gemeinsam | `@azb/shared`: Datenmodelle und Berechnungslogik für Backend und Frontend |
+| Gemeinsam | `@azb/shared`: Datenmodelle und Berechnungslogik für Server und Oberfläche |
 
 ---
 
@@ -114,7 +116,7 @@ npm run genkey                     # Ausgabe als MASTER_KEY in .env eintragen
 `.env` anpassen (Datenbankzugang, `MASTER_KEY`). Die Datei enthält Zugangsdaten und Schlüssel, ist in `.gitignore` eingetragen und darf **nie** eingecheckt werden.
 
 ```powershell
-npm run dev                        # Entwicklung: API :3001 + Oberfläche :5173
+npm run dev                        # Entwicklung (Hot Reload): Oberfläche + API auf http://localhost:5173
 # oder Produktion (ein Prozess):
 npm run build
 npm start                          # http://localhost:3001
@@ -198,25 +200,29 @@ npm run build && npm start
 
 Vorher ein Backup anlegen (siehe oben). Migrationen sind additiv und laufen beim Start automatisch.
 
-**Master Key rotieren:** neuen Key mit `npm run genkey` (oder `openssl rand -base64 32`) erzeugen, den alten als `MASTER_KEYS_PREVIOUS=k1:<alter-key>` eintragen, den neuen als `MASTER_KEY` mit `MASTER_KEY_ID=k2` setzen und `npm run rotate-master-key -w backend` ausführen. Danach `MASTER_KEYS_PREVIOUS` wieder leeren.
+**Master Key rotieren:** neuen Key mit `npm run genkey` (oder `openssl rand -base64 32`) erzeugen, den alten als `MASTER_KEYS_PREVIOUS=k1:<alter-key>` eintragen, den neuen als `MASTER_KEY` mit `MASTER_KEY_ID=k2` setzen und `npm run rotate-master-key` ausführen. Danach `MASTER_KEYS_PREVIOUS` wieder leeren. Mit Docker: `docker compose exec app node .output/cli/rotate-master-key.mjs`.
 
 ## Tests
 
 ```bash
-npm test             # shared, backend, frontend und Excel
+npm test             # shared, App (Server und Oberfläche) und Excel
 npm run typecheck
 ```
 
-Die Backend-Tests laufen gegen die konfigurierte Datenbank, aber ausschließlich mit dem Tabellenpräfix `test_`. Produktivtabellen werden nicht berührt.
+Die Server-Tests laufen gegen die konfigurierte Datenbank, aber ausschließlich mit dem Tabellenpräfix `test_`. Produktivtabellen werden nicht berührt.
 
 ## Projektstruktur
 
 ```
-shared/     Datenmodelle (API-Vertrag), Berechnungslogik, Tests
-backend/    REST-API, Migrationen, Verschlüsselung, Auth, LDAP, Excel-Brücke, Tests
-excel/      Python-Export/-Import, Originalvorlage, pytest
-frontend/   React-Oberfläche
-docker/     Startskript des Containers
+shared/          Datenmodelle (API-Vertrag), Berechnungslogik, Tests
+app/             TanStack-Start-Anwendung
+  src/routes/      Seiten (TanStack Router, dateibasiert) und die API-Route /api/*
+  src/server/      REST-API (Hono), Drizzle-Schema und Migrationen, Verschlüsselung, Auth, LDAP, Excel-Brücke
+  src/pages/       Seiten-Komponenten, dazu components/, hooks/, providers/
+  scripts/         Werkzeuge, z. B. Master-Key-Rotation
+  tests/           Server-Integrationstests (echte Datenbank, Präfix test_)
+excel/           Python-Export/-Import, Originalvorlage, pytest
+docker/          Startskript des Containers
 docs/       Dokumentation
 ```
 
@@ -226,7 +232,7 @@ docs/       Dokumentation
 [Sicherheit & Verschlüsselung](docs/SECURITY.md) ·
 [Excel-Zuordnung](docs/EXCEL.md) ·
 [LDAP/AD](docs/LDAP.md) ·
-[Backend](docs/BACKEND.md) ·
-[Frontend](docs/FRONTEND.md) ·
+[Server](docs/BACKEND.md) ·
+[Oberfläche](docs/FRONTEND.md) ·
 [Testkonzept](docs/TESTKONZEPT.md) ·
 [QA-Bericht](docs/QA-BERICHT.md)

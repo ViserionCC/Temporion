@@ -11,7 +11,10 @@ node_modules
 **/__pycache__
 coverage
 docs
-backend/test
+app/tests
+app/.output
+app/.nitro
+app/.tanstack
 excel/tests
 # Persönliche Excel-Dateien gehören nie ins Image (die Vorlage liegt in excel/templates/)
 /*.xlsx
