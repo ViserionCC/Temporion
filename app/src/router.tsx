@@ -12,6 +12,14 @@ export async function getRouter() {
     scrollRestoration: true,
     defaultPreload: 'intent',
     ssr: nonce ? { nonce } : undefined,
+    // Query-Werte bleiben Strings (?jahr=2026&monat=3), wie bei URLSearchParams
+    parseSearch: (s) => Object.fromEntries(new URLSearchParams(s.startsWith('?') ? s.slice(1) : s)),
+    stringifySearch: (o) => {
+      const p = new URLSearchParams();
+      for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== null) p.set(k, String(v));
+      const str = p.toString();
+      return str ? `?${str}` : '';
+    },
   });
 }
 
