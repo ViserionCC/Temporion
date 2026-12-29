@@ -1,9 +1,9 @@
 /**
  * Rate Limiting (In-Memory, feste Zeitfenster). Antworten im Vertrags-Fehlerformat (429 RATE_LIMITED).
  *
- *  - loginLimiter:    10 Fehlversuche / 15 min je IP+Benutzername  UND  50 Anfragen / 15 min je IP
+ *  - loginLimiter:    10 Fehlversuche / 15 min je IP+Benutzername  UND  50 Fehlversuche / 15 min je IP
  *  - registerLimiter: 5 / Stunde je IP
- *  - apiLimiter:      600 / 15 min je IP
+ *  - apiLimiter:      600 / 15 min je angemeldetem Benutzer, ohne gültige Sitzung je IP
  *
  * In NODE_ENV=test werden die Grenzen um Faktor 1000 angehoben; `resetRateLimits()` leert alle Zähler.
  * Voraussetzung für korrekte Client-IPs hinter Reverse Proxy: TRUST_PROXY=true.
@@ -94,7 +94,7 @@ const loginPerUser = createLimiter({
   skipSuccessfulRequests: true,
   message: LOGIN_MESSAGE,
 });
-const loginPerIp = createLimiter({ windowMs: 15 * 60 * 1000, limit: 50, message: LOGIN_MESSAGE });
+const loginPerIp = createLimiter({ windowMs: 15 * 60 * 1000, limit: 50, skipSuccessfulRequests: true, message: LOGIN_MESSAGE });
 
 /** Kombiniert: erst pro IP, dann pro IP+Benutzername. */
 export const loginLimiter: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -111,7 +111,23 @@ export const registerLimiter: MiddlewareHandler<AppEnv> = createLimiter({
   message: 'Zu viele Registrierungsversuche. Bitte versuchen Sie es später erneut.',
 });
 
-export const apiLimiter: MiddlewareHandler<AppEnv> = createLimiter({ windowMs: 15 * 60 * 1000, limit: 600 });
+/**
+ * Angemeldete Benutzer (ctx.user gesetzt) zählen einzeln, alle anderen je IP. So sperren sich Kollegen hinter
+ * derselben Internetadresse (Firmennetz, VPN) nicht gegenseitig aus.
+ */
+export const createApiLimiter = (opts: Pick<LimiterOptions, 'strict'> & { limit?: number } = {}): MiddlewareHandler<AppEnv> =>
+  createLimiter({
+    windowMs: 15 * 60 * 1000,
+    limit: 600,
+    ...opts,
+    keyGenerator: (c) => {
+      const user = c.get('ctx').user;
+      return user ? `user:${user.id}` : `ip:${clientKey(c)}`;
+    },
+  });
+
+/** Setzt voraus, dass die Sitzung schon geprüft ist (loadSession). */
+export const apiLimiter: MiddlewareHandler<AppEnv> = createApiLimiter();
 
 /** Setzt alle Zähler zurück (Tests, ggf. Admin-Werkzeug). */
 export async function resetRateLimits(): Promise<void> {

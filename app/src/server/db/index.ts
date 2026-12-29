@@ -44,14 +44,44 @@ export function affectedRows(result: unknown): number {
   return typeof n === 'number' ? n : 0;
 }
 
-/** Prüft, ob ein Fehler eine Verletzung eines UNIQUE-Index ist (auch von Drizzle umhüllt). */
-export function isDuplicateError(err: unknown): boolean {
+function hasErrorCode(err: unknown, code: string | number): boolean {
   let e: unknown = err;
   for (let i = 0; i < 4 && e && typeof e === 'object'; i++) {
-    if ((e as { code?: string }).code === 'ER_DUP_ENTRY') return true;
+    const { code: c, errno } = e as { code?: string; errno?: number };
+    if (c === code || errno === code) return true;
     e = (e as { cause?: unknown }).cause;
   }
   return false;
+}
+
+/** Prüft, ob ein Fehler eine Verletzung eines UNIQUE-Index ist (auch von Drizzle umhüllt). */
+export const isDuplicateError = (err: unknown): boolean => hasErrorCode(err, 'ER_DUP_ENTRY');
+
+const DEADLOCK_RETRIES = 10;
+/** Server mit binlog_format=STATEMENT lehnen Schreiben unter READ COMMITTED ab. */
+const ERR_BINLOG_STATEMENT = 1665;
+let readCommitted = true;
+
+/**
+ * Transaktion für Schreibzugriffe, die viele Benutzer gleichzeitig ausführen. READ COMMITTED vermeidet die
+ * Lückensperren von InnoDB, durch die sich Einfügungen verschiedener Benutzer gegenseitig blockieren (Deadlock).
+ * Bricht die Datenbank trotzdem wegen eines Deadlocks ab, ist alles zurückgerollt und wird wiederholt –
+ * Datenbanken mit binlog_format=STATEMENT erlauben kein READ COMMITTED; dort gilt die Standardisolation mit Wiederholung.
+ * `fn` darf daher außer Datenbankzugriffen über `trx` nichts verändern.
+ */
+export async function writeTransaction<T>(fn: (trx: Tx) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await db.transaction(fn, readCommitted ? { isolationLevel: 'read committed' } : undefined);
+    } catch (err) {
+      if (hasErrorCode(err, ERR_BINLOG_STATEMENT) && attempt <= DEADLOCK_RETRIES) {
+        readCommitted = false;
+        continue;
+      }
+      if (attempt > DEADLOCK_RETRIES || !hasErrorCode(err, 'ER_LOCK_DEADLOCK')) throw err;
+      await new Promise((r) => setTimeout(r, Math.random() * 25 * attempt));
+    }
+  }
 }
 
 export async function closeDb(): Promise<void> {

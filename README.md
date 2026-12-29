@@ -106,16 +106,16 @@ Das Container-Dateisystem ist schreibgeschützt, der Prozess läuft als Nicht-Ro
 
 **Voraussetzungen:** Node.js ≥ 22.9, Python ≥ 3.10, MySQL/MariaDB.
 
-```powershell
+```bash
 npm install
-python -m pip install -r excel/requirements.txt
-Copy-Item .env.example .env        # Linux/macOS: cp .env.example .env
+python3 -m pip install -r excel/requirements.txt
+cp .env.example .env
 npm run genkey                     # Ausgabe als MASTER_KEY in .env eintragen
 ```
 
 `.env` anpassen (Datenbankzugang, `MASTER_KEY`). Für `npm start` setzen Sie `APP_ORIGIN=http://localhost:3001` (für `npm run dev` bleibt es `http://localhost:5173`); der CSRF-Schutz lehnt Anmeldungen von einer anderen Adresse ab. Die Datei enthält Zugangsdaten und Schlüssel, ist in `.gitignore` eingetragen und darf **nie** eingecheckt werden.
 
-```powershell
+```bash
 npm run dev                        # Entwicklung (Hot Reload): Oberfläche + API auf http://localhost:5173
 # oder Produktion (ein Prozess):
 npm run build
@@ -151,7 +151,7 @@ Alle Einstellungen kommen aus Umgebungsvariablen. Es gibt keine Zugangsdaten im 
 | `MASTER_KEY` | 32 Zufallsbytes, Base64 (**Pflicht**) | – |
 | `MASTER_KEY_ID` | Kennung des aktiven Master Keys | `k1` |
 | `MASTER_KEYS_PREVIOUS` | Frühere Keys während einer Rotation (`id:base64,…`) | leer |
-| `PYTHON_BIN` · `EXCEL_TEMPLATE_PATH` | Python-Aufruf und Pfad der Excel-Vorlage | `python` · `./excel/templates/…` |
+| `PYTHON_BIN` · `EXCEL_TEMPLATE_PATH` | Python-Aufruf und Pfad der Excel-Vorlage | `python3` · `./excel/templates/…` |
 
 Vorlagen: [`.env.example`](.env.example) (ohne Docker) und [`.env.docker.example`](.env.docker.example) (Docker).
 
@@ -169,7 +169,7 @@ Statt `MASTER_KEY` und Datenbankzugang in der `.env` zu halten, kann die App sie
 | `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` · `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` | Zugangsdaten der Machine Identity | – |
 | `INFISICAL_PROJECT_ID` | Projekt-ID | – |
 | `INFISICAL_ENVIRONMENT` · `INFISICAL_SECRET_PATH` | Umgebung (Slug) und Ordner | `prod` · `/` |
-| `INFISICAL_DOMAIN` | Adresse, z. B. `https://eu.infisical.com` oder die eigene Instanz | `https://us.infisical.com` |
+| `INFISICAL_DOMAIN` | Cloud USA: leer lassen · Cloud EU: `https://eu.infisical.com` · selbst gehostet: Adresse der eigenen Instanz, z. B. `https://infisical.example.com` | `https://us.infisical.com` |
 
 - Übernommen werden `APP_ORIGIN`, `TRUST_PROXY`, `COOKIE_SECURE`, `SESSION_TTL_HOURS`, `LOG_LEVEL`, `DB_*` und `MASTER_*`. Werte aus Infisical haben **Vorrang** vor der `.env`, alles andere wird ignoriert.
 - Ist Infisical beim Start nicht erreichbar oder der Zugang ungültig, startet die App nicht. Eine laufende App braucht Infisical nicht. Geänderte Werte gelten nach einem Neustart.
@@ -215,8 +215,8 @@ Wiederherstellung: Datenbank einspielen, mit **demselben** Master Key starten. E
 docker compose pull && docker compose up -d
 
 # ohne Docker
-# laufende App vorher beenden (sonst kann der Build die Programmdateien nicht ersetzen)
-git pull && npm install && python -m pip install -r excel/requirements.txt
+# laufende App vorher beenden, danach neu starten
+git pull && npm install && python3 -m pip install -r excel/requirements.txt
 npm run build && npm start
 ```
 

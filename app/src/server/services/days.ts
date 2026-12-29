@@ -18,7 +18,7 @@ import {
   type TimeRange,
 } from '@azb/shared';
 import { and, eq, inArray } from 'drizzle-orm';
-import { absences as absencesTable, db, isDuplicateError, userSettings, workEntries, workIntervals } from '../db';
+import { absences as absencesTable, db, isDuplicateError, userSettings, workEntries, workIntervals, writeTransaction } from '../db';
 import { Errors } from '../errors';
 import { blindIndex, decryptForUser, encryptForUser, registerReencryptHook, type ReencryptAllForUser } from '../crypto/index';
 
@@ -195,7 +195,7 @@ export async function upsertDay(userId: number, date: ISODate, rawInput: DayInpu
 
   const now = new Date();
   try {
-    await db.transaction(async (trx) => {
+    await writeTransaction(async (trx) => {
       const [oldEntry] = await trx
         .select()
         .from(workEntries)
@@ -237,7 +237,7 @@ export async function upsertDay(userId: number, date: ISODate, rawInput: DayInpu
 
 export async function deleteDay(userId: number, date: ISODate): Promise<void> {
   const key = await dayKey(userId, date);
-  await db.transaction(async (trx) => {
+  await writeTransaction(async (trx) => {
     const entries = await trx
       .select({ id: workEntries.id })
       .from(workEntries)

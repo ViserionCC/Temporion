@@ -1,6 +1,6 @@
 /**
  * Hono-App der REST-API (/api/*). Läuft in TanStack Start (Server-Route `api.$`) und in den Tests.
- * Reihenfolge: Kontext/Header/Logging → Body-Limit → Rate-Limit → CSRF → Router → 404 → Fehlerbehandlung.
+ * Reihenfolge: Kontext/Header/Logging → Body-Limit → Sitzung → Rate-Limit → CSRF → Router → 404 → Fehlerbehandlung.
  */
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { getConfig } from './config';
@@ -8,7 +8,7 @@ import { logger } from './logger';
 import { securityHeaderMap } from './security/headers';
 import { apiLimiter } from './security/rateLimit';
 import { csrfProtection } from './security/csrf';
-import { requireAdmin, requireAuth } from './middleware/auth';
+import { loadSession, requireAdmin, requireAuth } from './middleware/auth';
 import { apiNotFound, errorHandler } from './middleware/error';
 import { resolveClientIp, type AppEnv } from './http/ctx';
 import { authRouter } from './routes/auth';
@@ -73,6 +73,7 @@ export function createApp(): Hono<AppEnv> {
     }
   });
   api.use('*', limitBody);
+  api.use('*', loadSession);
   api.use('*', apiLimiter);
   api.use('*', csrfProtection);
 

@@ -23,7 +23,7 @@ const schema = z.object({
   MASTER_KEY: z.string().min(1, 'MASTER_KEY fehlt (npm run genkey)'),
   MASTER_KEY_ID: z.string().regex(/^[a-zA-Z0-9_-]{1,32}$/).default('k1'),
   MASTER_KEYS_PREVIOUS: z.string().default(''),
-  PYTHON_BIN: z.string().default('python'),
+  PYTHON_BIN: z.string().default('python3'),
   EXCEL_TEMPLATE_PATH: z.string().default('./excel/templates/Arbeitszeitaufzeichnung_Vorlage.xlsx'),
 });
 

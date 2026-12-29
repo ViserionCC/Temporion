@@ -53,7 +53,7 @@ def parse_iso_date(s: str) -> dt.date:
 
 
 def write_stream(stream, text: str) -> None:
-    """Schreibt immer UTF-8 (unabhängig von der Konsolen-Codepage unter Windows)."""
+    """Schreibt immer UTF-8 (unabhängig von der Locale)."""
     buf = getattr(stream, "buffer", None)
     if buf is not None:
         buf.write(text.encode("utf-8"))

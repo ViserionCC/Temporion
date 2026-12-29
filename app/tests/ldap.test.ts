@@ -11,7 +11,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AddressInfo } from 'node:net';
+import net, { type AddressInfo } from 'node:net';
+import tls from 'node:tls';
 import { getRequestListener } from '@hono/node-server';
 import { Hono } from 'hono';
 import request from 'supertest';
@@ -21,6 +22,7 @@ import type { LdapConfig, LdapKind } from '@azb/shared';
 import { AppError } from '../src/server/errors';
 import { authenticateWithConfig, escapeFilterValue, normalizeLoginName } from '../src/server/ldap/auth';
 import { defaultLdapConfig, ldapConfigInputSchema, type LdapRuntimeConfig } from '../src/server/ldap/config';
+import { SecureLdapConnection } from '../src/server/ldap/client';
 import { testLdapConnection } from '../src/server/ldap/test';
 
 // ---------------------------------------------------------------------------
@@ -31,9 +33,6 @@ function findOpenssl(): string | null {
   const candidates = [
     process.env.OPENSSL_BIN,
     'openssl',
-    'C:\\Program Files\\Git\\usr\\bin\\openssl.exe',
-    'C:\\Program Files\\Git\\mingw64\\bin\\openssl.exe',
-    'C:\\Program Files\\Git\\ucrt64\\bin\\openssl.exe',
   ].filter((c): c is string => !!c);
   for (const c of candidates) {
     try {
@@ -338,6 +337,87 @@ describe('Verbindungssicherheit (ohne TLS-Server)', () => {
     const result = await testLdapConnection('ldap', cfgFor('ldap', 1, { timeoutMs: 1000 }));
     expect(result.ok).toBe(false);
     expect(result.steps.at(-1)?.name).toBe('Verbindung (TCP)');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// StartTLS
+// ---------------------------------------------------------------------------
+
+/**
+ * Server mit echtem StartTLS-Ablauf (RFC 4511, 4.14): wartet unverschlüsselt auf die StartTLS-Anfrage, bestätigt sie,
+ * wechselt auf TLS und reicht den entschlüsselten Verkehr an den Klartext-Testserver weiter.
+ */
+async function startStartTlsServer(cert: Cert, backendPort: number) {
+  const beforeTls: Buffer[] = [];
+  const sockets = new Set<net.Socket>();
+  const server = net.createServer((raw) => {
+    sockets.add(raw);
+    raw.on('error', () => {});
+    raw.once('data', (first: Buffer) => {
+      beforeTls.push(first);
+      if (!first.includes('1.3.6.1.4.1.1466.20037')) return void raw.destroy();
+      const id = first[4]!; // LDAPMessage: 30 len 02 01 <id>
+      raw.write(Buffer.from([0x30, 0x0c, 0x02, 0x01, id, 0x78, 0x07, 0x0a, 0x01, 0x00, 0x04, 0x00, 0x04, 0x00]));
+      const secure = new tls.TLSSocket(raw, { isServer: true, cert: cert.cert, key: cert.key });
+      const backend = net.connect(backendPort, '127.0.0.1');
+      sockets.add(backend);
+      secure.on('close', () => backend.destroy());
+      secure.on('error', () => backend.destroy());
+      backend.on('error', () => secure.destroy());
+      secure.pipe(backend).pipe(secure);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  return {
+    port: (server.address() as AddressInfo).port,
+    beforeTls,
+    sockets,
+    close: () => new Promise<void>((resolve) => { for (const x of sockets) x.destroy(); server.close(() => resolve()); }),
+  };
+}
+
+describe.skipIf(!CERT)('Anmeldung über StartTLS', () => {
+  let backend: ServerHandle;
+  let srv: Awaited<ReturnType<typeof startStartTlsServer>>;
+  beforeAll(async () => {
+    backend = await startServer();
+    srv = await startStartTlsServer(CERT!, backend.port);
+  });
+  afterAll(async () => {
+    await srv.close();
+    await backend.close();
+  });
+
+  it('meldet an, vor dem TLS-Wechsel geht nur die StartTLS-Anfrage hinaus', async () => {
+    const cfg = cfgFor('ldap', srv.port, { security: 'starttls' });
+    const res = await authenticateWithConfig('ldap', cfg, 'alice', 'alice-pw');
+    expect(JSON.stringify(res)).toContain('alice@example.com');
+    const test = await testLdapConnection('ldap', cfg, { username: 'alice', password: 'alice-pw' });
+    expect(test.steps.filter((s) => !s.ok)).toEqual([]);
+    expect(test.ok).toBe(true);
+    const clear = Buffer.concat(srv.beforeTls).toString('latin1');
+    expect(clear).not.toContain(SERVICE_PW);
+    expect(clear).not.toContain('alice');
+  });
+
+  it('lehnt ein fremdes Zertifikat ab, ohne zu binden', async () => {
+    const before = backend.binds.length;
+    const cfg = cfgFor('ldap', srv.port, { security: 'starttls', caCert: OTHER_CERT!.cert });
+    await expect(authenticateWithConfig('ldap', cfg, 'alice', 'alice-pw')).rejects.toThrow();
+    expect(backend.binds).toHaveLength(before);
+  });
+
+  it('baut nach einem Abbruch keine neue, unverschlüsselte Verbindung auf', async () => {
+    const conn = await SecureLdapConnection.open(cfgFor('ldap', srv.port, { security: 'starttls' }));
+    const connections = srv.beforeTls.length;
+    for (const x of srv.sockets) x.destroy();
+    await new Promise((r) => setTimeout(r, 100));
+    await expect(conn.bind(SERVICE_DN, SERVICE_PW)).rejects.toThrow();
+    // auch die Bibliothek selbst darf nicht neu verbinden
+    await expect((conn as unknown as { client: { bind: (d: string, p: string) => Promise<void> } }).client.bind(SERVICE_DN, SERVICE_PW)).rejects.toThrow();
+    await conn.close();
+    expect(srv.beforeTls).toHaveLength(connections);
   });
 });
 

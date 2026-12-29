@@ -8,7 +8,7 @@
  *  - Vor jedem Bind wird geprüft, dass der aktuelle Socket ein verschlüsselter TLS-Socket ist.
  *  - Zertifikatsprüfung über `rejectUnauthorized`, optionale eigene CA, SNI/Hostname = konfigurierter Host.
  */
-import { isIP } from 'node:net';
+import net, { isIP } from 'node:net';
 import tls from 'node:tls';
 import { Client, type SearchOptions, type SearchResult } from 'ldapts';
 import type { LdapConfig } from '@azb/shared';
@@ -127,12 +127,23 @@ export class SecureLdapConnection {
       return sock;
     }) as typeof tls.connect;
 
+    // Bei StartTLS beginnt die Verbindung unverschlüsselt. ldapts würde sie nach einem Abbruch von selbst neu
+    // aufbauen – ohne StartTLS, und das nächste Bind ginge im Klartext hinaus. Daher ist nur eine Verbindung erlaubt.
+    let opened = false;
+    const createConnection = ((...args: [number, string]) => {
+      if (opened) throw new LdapConnectionError('Verbindung getrennt – kein erneuter Aufbau ohne Verschlüsselung.', 'insecure');
+      opened = true;
+      return net.connect(...args);
+    }) as typeof net.connect;
+
     this.client = new Client({
       url: buildUrl(cfg),
       timeout: cfg.timeoutMs,
       connectTimeout: cfg.timeoutMs,
-      tlsOptions,
+      // Nur für ldaps://: Mit tlsOptions spricht ldapts auch bei ldap:// sofort TLS, StartTLS schlägt dann immer fehl.
+      ...(cfg.security === 'ldaps' ? { tlsOptions } : {}),
       strictDN: false,
+      createConnection,
       createSecureConnection,
     });
   }

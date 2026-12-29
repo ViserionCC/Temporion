@@ -35,8 +35,14 @@ export async function resolveSession(c: AppContext): Promise<AuthUser | null> {
   return ctx.user;
 }
 
+/** Setzt ctx.user, falls eine gültige Sitzung besteht (vor dem Rate Limit, auch für öffentliche Routen). */
+export const loadSession: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.req.path !== '/api/health') await resolveSession(c);
+  await next();
+};
+
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const user = await resolveSession(c);
+  const user = c.get('ctx').user ?? (await resolveSession(c));
   if (!user) throw Errors.unauthorized();
   await next();
 };

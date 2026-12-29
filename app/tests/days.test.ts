@@ -3,7 +3,7 @@ import type { RequestListener } from 'node:http';
 import { computeBalance, todayInTimeZone, type DayRecord, type DaySummary, type UserSettings } from '@azb/shared';
 import { closeDb, db, tbl } from '../src/server/db';
 import { raw } from './rawdb';
-import { Client, day, makeApp, resetDatabase, setupAdmin } from './helpers';
+import { Client, createUser, day, makeApp, resetDatabase, setupAdmin } from './helpers';
 
 let app: RequestListener;
 let c: Client;
@@ -223,5 +223,24 @@ describe('Verschlüsselung in der DB', () => {
     const entry = await raw(tbl('work_entries')).first();
     expect(String(entry.payload_enc)).toMatch(/^v1\./);
     expect(String(entry.day_key)).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('Gleichzeitige Benutzer', () => {
+  it('viele Benutzer speichern gleichzeitig neue Tage ohne Deadlock-Fehler und ohne Vermischung', async () => {
+    const users: Client[] = [];
+    for (let i = 0; i < 8; i++) users.push(await createUser(app, c, `parallel${i}`));
+    const dates = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'];
+    for (let round = 0; round < 3; round++) {
+      const res = await Promise.all(
+        users.flatMap((u, i) => dates.map((d) => u.put(`/api/days/${d}`, day({ note: `Benutzer ${i} Runde ${round}` })))),
+      );
+      expect(res.map((r) => r.status).filter((s) => s !== 200)).toEqual([]);
+      for (const [i, u] of users.entries()) {
+        for (const d of dates) expect(JSON.stringify((await u.get(`/api/days/${d}`)).body)).toContain(`Benutzer ${i} Runde ${round}`);
+      }
+      const del = await Promise.all(users.flatMap((u) => dates.map((d) => u.delete(`/api/days/${d}`))));
+      expect(del.filter((r) => r.status >= 400).map((r) => r.status)).toEqual([]);
+    }
   });
 });

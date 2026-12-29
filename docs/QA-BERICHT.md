@@ -11,7 +11,7 @@ Stand: 2026-12-14 · QA-Agent · Grundlage: `docs/ARCHITECTURE.md`, `docs/TESTKO
 | shared (Unit) | `npm test -w shared` | ✅ 2 Dateien, **84 Tests bestanden** (davon 1 `it.fails` = bestätigter Befund F-1) |
 | backend (Integration, MariaDB 10.4.32, Präfix `test_`) | `cd app && npx vitest run --project server` | ✅ 8 Dateien, **148 Tests bestanden** |
 | frontend (Komponenten) | `cd app && npx vitest run --project ui` | ✅ 6 Dateien, **47 Tests bestanden** |
-| excel (pytest) | `python -m pytest excel/tests -q` | ✅ **46 bestanden** |
+| excel (pytest) | `python3 -m pytest excel/tests -q` | ✅ **46 bestanden** |
 | Typprüfung backend | `cd app && npx tsc --noEmit` | ✅ keine Fehler (inkl. `test/`) |
 | Typprüfung frontend | `npm run typecheck` | ✅ keine Fehler |
 | Typprüfung shared | `npm run typecheck -w shared` | ✅ keine Fehler |
@@ -159,3 +159,21 @@ Die Empfehlungen zu B-1, B-2, F-1, D-1, H-1, H-3 und H-5 sind umgesetzt, ebenso 
 
 Zu H-2: Ein Arztbesuch zählt in Österreich als bezahlte Dienstverhinderung und wird als Abwesenheit „Arztbesuch“ erfasst.
 Eine reine Bemerkung zählt weiterhin als 0 Stunden, die Eingabemaske weist darauf hin.
+
+## 7. Nachtest vom 29.12.2026 (HTTPS-Proxy, Browser, Mehrbenutzer, echtes LDAP)
+
+Geprüft mit dem Docker-Image hinter Caddy (HTTPS), OpenLDAP im Container und Playwright in **Chromium, Firefox und WebKit**:
+Registrierung, Benutzerverwaltung, Profil, Passwort, Einstellungen, Schlüsselsicherung und -wiederherstellung, Export, Import,
+eigene Vorlage, Logo/Name/Farbe, LDAP über LDAPS und StartTLS, Audit-Log, dunkles Farbschema. Alle 34 Schritte bestehen in
+allen drei Browsern. Dabei gefunden und behoben:
+
+| Nr. | Befund | Behebung |
+|---|---|---|
+| N-1 | Speichern mehrere Benutzer gleichzeitig neue Tage, brach ein Teil mit HTTP 500 ab (InnoDB-Deadlock durch Lückensperren) | `writeTransaction()` in `db/index.ts`: READ COMMITTED und Wiederholung bei Deadlock (bei `binlog_format=STATEMENT` Standardisolation, ebenfalls geprüft). Test: `days.test.ts` → „Gleichzeitige Benutzer“ |
+| N-2 | Das API-Limit galt je IP; Benutzer hinter derselben Firmen-IP sperrten sich gegenseitig aus | Angemeldete zählen einzeln, auch bei aufgebrauchtem IP-Kontingent; erfolgreiche Anmeldungen zählen nicht. Test: `security.test.ts` |
+| N-3 | StartTLS schlug bei echten LDAP-Servern immer fehl (sofortiges TLS auf Port 389) | `ldap/client.ts`; zusätzlich ist ein erneuter, unverschlüsselter Verbindungsaufbau gesperrt. Test: `ldap.test.ts` → „Anmeldung über StartTLS“ |
+| N-4 | Firefox meldete bei jedem Laden einen CSP-Fehler (zod prüft `new Function`) | `app/src/lib/zod.ts` (`jitless`) |
+| N-5 | Die Anleitung für den LDAP-Testserver nutzte eine abgelaufene CA | `docs/LDAP.md`, Abschnitt 11 |
+
+Lasttest: 60 Benutzer gleichzeitig über eine IP, 1140 Anfragen, keine Fehler, keine vermischten Daten.
+Nicht geprüft: Anmeldung mit einem echten Infisical-Cloud-Konto, echtes Active Directory, echte Mobilgeräte.

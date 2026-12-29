@@ -6,7 +6,7 @@
  */
 import { and, eq } from 'drizzle-orm';
 import type { LdapKind, PublicUser, Role } from '@azb/shared';
-import { appSettings, db, users } from '../db';
+import { appSettings, db, users, writeTransaction } from '../db';
 import type { ReqCtx } from '../http/ctx';
 import { AppError, Errors } from '../errors';
 import { hashPassword, validatePasswordPolicy, verifyPassword } from '../security/password';
@@ -138,7 +138,7 @@ async function tryDirectoryLogin(kind: LdapKind, username: string, password: str
 
   // Auto-Provisioning als "user" (nie admin)
   try {
-    const id = await db.transaction(async (trx) => {
+    const id = await writeTransaction(async (trx) => {
       let email: string | null = result.email?.trim() || null;
       if (email) {
         const dup = await findUserByEmail(email, trx);

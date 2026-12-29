@@ -1,7 +1,7 @@
 """
 Export: befüllt die Originalvorlage (Arbeitszeitaufzeichnung_Vorlage.xlsx) – ein Blatt pro Monat.
 
-Aufruf:  python -m azb_excel.export        (aus dem Verzeichnis excel/, JSON auf stdin)
+Aufruf:  python3 -m azb_excel.export        (aus dem Verzeichnis excel/, JSON auf stdin)
          python excel/azb_excel/cli.py export
 
 Eingabe-JSON (siehe docs/EXCEL.md, Abschnitt "Export-Eingabe"):

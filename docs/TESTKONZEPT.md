@@ -46,7 +46,7 @@ Stand: 2026-12-14 · Verantwortlich: QA-Agent · Grundlage: `docs/ARCHITECTURE.m
 npm test -w shared                      # Ebene 1
 cd app && npx vitest run --project server            # Ebenen 2–5, 8 (MariaDB muss laufen, .env im Projektroot)
 cd app && npx vitest run --project ui           # Ebene 7
-python -m pytest excel/tests -q         # Ebene 6 (aus Projektroot)
+python3 -m pytest excel/tests -q         # Ebene 6 (aus Projektroot)
 cd app && npx tsc --noEmit          # Ebene 9
 npm run typecheck
 npm test                                # alles

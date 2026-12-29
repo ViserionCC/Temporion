@@ -21,7 +21,7 @@ export async function createImportFile(): Promise<Buffer> {
   }
   const summaries = buildDaySummaries('2026-03-01', '2026-03-31', records, DEFAULT_SETTINGS, '2026-12-14');
   return generateExport({ employeeName: 'Test Person', months: summariesToMonths(summaries) }, {
-    pythonBin: process.env.PYTHON_BIN || 'python',
+    pythonBin: process.env.PYTHON_BIN || 'python3',
     templatePath: resolve(ROOT_DIR, 'excel/templates/Arbeitszeitaufzeichnung_Vorlage.xlsx'),
     excelDir: resolve(ROOT_DIR, 'excel'),
   });
