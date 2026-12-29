@@ -169,8 +169,8 @@ allen drei Browsern. Dabei gefunden und behoben:
 
 | Nr. | Befund | Behebung |
 |---|---|---|
-| N-1 | Speichern mehrere Benutzer gleichzeitig neue Tage, brach ein Teil mit HTTP 500 ab (InnoDB-Deadlock durch Lückensperren) | `writeTransaction()` in `db/index.ts`: READ COMMITTED und Wiederholung bei Deadlock. Test: `days.test.ts` → „Gleichzeitige Benutzer“ |
-| N-2 | Das API-Limit galt je IP; Benutzer hinter derselben Firmen-IP sperrten sich gegenseitig aus | Angemeldete zählen einzeln, erfolgreiche Anmeldungen zählen nicht. Test: `security.test.ts` |
+| N-1 | Speichern mehrere Benutzer gleichzeitig neue Tage, brach ein Teil mit HTTP 500 ab (InnoDB-Deadlock durch Lückensperren) | `writeTransaction()` in `db/index.ts`: READ COMMITTED und Wiederholung bei Deadlock (bei `binlog_format=STATEMENT` Standardisolation, ebenfalls geprüft). Test: `days.test.ts` → „Gleichzeitige Benutzer“ |
+| N-2 | Das API-Limit galt je IP; Benutzer hinter derselben Firmen-IP sperrten sich gegenseitig aus | Angemeldete zählen einzeln, auch bei aufgebrauchtem IP-Kontingent; erfolgreiche Anmeldungen zählen nicht. Test: `security.test.ts` |
 | N-3 | StartTLS schlug bei echten LDAP-Servern immer fehl (sofortiges TLS auf Port 389) | `ldap/client.ts`; zusätzlich ist ein erneuter, unverschlüsselter Verbindungsaufbau gesperrt. Test: `ldap.test.ts` → „Anmeldung über StartTLS“ |
 | N-4 | Firefox meldete bei jedem Laden einen CSP-Fehler (zod prüft `new Function`) | `app/src/lib/zod.ts` (`jitless`) |
 | N-5 | Die Anleitung für den LDAP-Testserver nutzte eine abgelaufene CA | `docs/LDAP.md`, Abschnitt 11 |

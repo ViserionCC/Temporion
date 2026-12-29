@@ -7,6 +7,7 @@ import { resetConfigCache } from '../src/server/config';
 import { errorHandler } from '../src/server/middleware/error';
 import type { AppEnv } from '../src/server/http/ctx';
 import {
+  createApiLimiter,
   createLimiter,
   csrfProtection,
   hashPassword,
@@ -186,18 +187,19 @@ describe('Rate Limiting', () => {
     await request(app).get('/x').expect(200);
   });
 
-  it('zählt Anfragen mit gültiger Sitzung nicht auf die gemeinsame IP', async () => {
+  it('Angemeldete zählen einzeln, auch wenn das Kontingent der gemeinsamen IP aufgebraucht ist', async () => {
     const hono = newApp();
-    hono.use('*', createLimiter({ windowMs: 60_000, limit: 2, strict: true, skip: (c) => !!c.get('ctx').user }));
-    hono.get('/x', (c) => {
-      if (c.req.header('x-test-user')) c.get('ctx').user = { id: 1, username: 'max', email: '', role: 'user', authSource: 'local' };
-      return c.json({ ok: true });
+    hono.use('*', async (c, next) => {
+      const id = Number(c.req.header('x-test-user'));
+      if (id) c.get('ctx').user = { id, username: `u${id}`, email: '', role: 'user', authSource: 'local' };
+      await next();
     });
+    hono.use('*', createApiLimiter({ limit: 2, strict: true }));
+    hono.get('/x', (c) => c.json({ ok: true }));
     const app = listen(hono);
-    for (let i = 0; i < 5; i++) await request(app).get('/x').set('x-test-user', '1').expect(200);
-    await request(app).get('/x').expect(200);
-    await request(app).get('/x').expect(200);
-    await request(app).get('/x').expect(429);
+    const get = (user = 0) => request(app).get('/x').set('x-test-user', String(user));
+    for (const status of [200, 200, 429]) await get().expect(status);
+    for (const user of [1, 2]) for (const status of [200, 200, 429]) await get(user).expect(status);
     await resetRateLimits();
   });
 

@@ -3,8 +3,7 @@
  *
  *  - loginLimiter:    10 Fehlversuche / 15 min je IP+Benutzername  UND  50 Fehlversuche / 15 min je IP
  *  - registerLimiter: 5 / Stunde je IP
- *  - apiLimiter:      600 / 15 min je IP (nur Anfragen ohne gültige Sitzung)
- *  - userLimiter:     600 / 15 min je angemeldetem Benutzer
+ *  - apiLimiter:      600 / 15 min je angemeldetem Benutzer, ohne gültige Sitzung je IP
  *
  * In NODE_ENV=test werden die Grenzen um Faktor 1000 angehoben; `resetRateLimits()` leert alle Zähler.
  * Voraussetzung für korrekte Client-IPs hinter Reverse Proxy: TRUST_PROXY=true.
@@ -42,8 +41,6 @@ export interface LimiterOptions {
   message?: string;
   /** nur fehlgeschlagene Anfragen (Status ≥ 400) zählen */
   skipSuccessfulRequests?: boolean;
-  /** Anfrage nachträglich nicht zählen (wird nach der Verarbeitung geprüft) */
-  skip?: (c: AppContext) => boolean;
   /** Testmodus-Anhebung abschalten (für Tests der Limiter selbst) */
   strict?: boolean;
 }
@@ -73,7 +70,7 @@ export function createLimiter(opts: LimiterOptions): MiddlewareHandler<AppEnv> {
       return c.json({ error: { code: 'RATE_LIMITED', message } }, 429);
     }
     await next();
-    if ((opts.skipSuccessfulRequests && c.res.status < 400) || opts.skip?.(c)) entry.count = Math.max(0, entry.count - 1);
+    if (opts.skipSuccessfulRequests && c.res.status < 400) entry.count = Math.max(0, entry.count - 1);
   };
 }
 
@@ -115,21 +112,22 @@ export const registerLimiter: MiddlewareHandler<AppEnv> = createLimiter({
 });
 
 /**
- * Je IP zählen nur Anfragen ohne gültige Sitzung. Angemeldete Benutzer zählen einzeln (userLimiter), damit sich
- * Kollegen hinter derselben Internetadresse (Firmennetz, VPN) nicht gegenseitig aussperren.
+ * Angemeldete Benutzer (ctx.user gesetzt) zählen einzeln, alle anderen je IP. So sperren sich Kollegen hinter
+ * derselben Internetadresse (Firmennetz, VPN) nicht gegenseitig aus.
  */
-export const apiLimiter: MiddlewareHandler<AppEnv> = createLimiter({
-  windowMs: 15 * 60 * 1000,
-  limit: 600,
-  skip: (c) => !!c.get('ctx').user,
-});
+export const createApiLimiter = (opts: Pick<LimiterOptions, 'strict'> & { limit?: number } = {}): MiddlewareHandler<AppEnv> =>
+  createLimiter({
+    windowMs: 15 * 60 * 1000,
+    limit: 600,
+    ...opts,
+    keyGenerator: (c) => {
+      const user = c.get('ctx').user;
+      return user ? `user:${user.id}` : `ip:${clientKey(c)}`;
+    },
+  });
 
-/** Je angemeldetem Benutzer; läuft in requireAuth nach der Sitzungsprüfung. */
-export const userLimiter: MiddlewareHandler<AppEnv> = createLimiter({
-  windowMs: 15 * 60 * 1000,
-  limit: 600,
-  keyGenerator: (c) => `user:${c.get('ctx').user?.id ?? 0}`,
-});
+/** Setzt voraus, dass die Sitzung schon geprüft ist (loadSession). */
+export const apiLimiter: MiddlewareHandler<AppEnv> = createApiLimiter();
 
 /** Setzt alle Zähler zurück (Tests, ggf. Admin-Werkzeug). */
 export async function resetRateLimits(): Promise<void> {

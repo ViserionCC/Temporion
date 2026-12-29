@@ -4,7 +4,6 @@ import { getCookie } from 'hono/cookie';
 import { Errors } from '../errors';
 import { SESSION_COOKIE, clearSessionCookie, destroySession, validateSessionToken } from '../auth/sessions';
 import type { AppContext, AppEnv, AuthUser } from '../http/ctx';
-import { userLimiter } from '../security/rateLimit';
 import { decryptEmail, findUserById, roleOf } from '../services/users';
 
 export type { AuthUser } from '../http/ctx';
@@ -36,12 +35,16 @@ export async function resolveSession(c: AppContext): Promise<AuthUser | null> {
   return ctx.user;
 }
 
+/** Setzt ctx.user, falls eine gültige Sitzung besteht (vor dem Rate Limit, auch für öffentliche Routen). */
+export const loadSession: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.req.path !== '/api/health') await resolveSession(c);
+  await next();
+};
+
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
-  // Hono trifft bei '/pfad' auch '/pfad/*': Sitzung und Limit nur einmal je Anfrage prüfen
-  if (c.get('ctx').user) return next();
-  const user = await resolveSession(c);
+  const user = c.get('ctx').user ?? (await resolveSession(c));
   if (!user) throw Errors.unauthorized();
-  return userLimiter(c, next);
+  await next();
 };
 
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
