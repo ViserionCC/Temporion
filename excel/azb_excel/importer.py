@@ -56,6 +56,8 @@ ABSENCE_KEYWORDS = {
     "FEIERTAG": "holiday",
     "KRANK": "sick",
     "KRANKENSTAND": "sick",
+    "ARZT": "doctor",
+    "ARZTBESUCH": "doctor",
     "ZA": "comp_time",
     "ZEITAUSGLEICH": "comp_time",
     "ABWESEND": "other",

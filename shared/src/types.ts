@@ -19,8 +19,8 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7];
 
-export type AbsenceType = 'vacation' | 'sick' | 'holiday' | 'comp_time' | 'other';
-export const ABSENCE_TYPES: AbsenceType[] = ['vacation', 'sick', 'holiday', 'comp_time', 'other'];
+export type AbsenceType = 'vacation' | 'sick' | 'doctor' | 'holiday' | 'comp_time' | 'other';
+export const ABSENCE_TYPES: AbsenceType[] = ['vacation', 'sick', 'doctor', 'holiday', 'comp_time', 'other'];
 
 export interface TimeRange {
   start: HHMM;
@@ -38,7 +38,7 @@ export type BreakMode = 'none' | 'intervals' | 'duration';
 
 export interface AbsenceInput {
   type: AbsenceType;
-  /** Gutgeschriebene Minuten. null = Standard (Sollzeit des Tages; bei Zeitausgleich 0) */
+  /** Gutgeschriebene Minuten. null = Standard (siehe defaultCreditMinutes) */
   creditedMinutes: number | null;
   note: string;
 }

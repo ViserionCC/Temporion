@@ -12,7 +12,7 @@ function Test-Health {
 
 if (-not (Test-Health)) {
   if (-not (Test-Path (Join-Path $root '.env'))) { throw '.env fehlt (siehe README, Abschnitt Datenbank und Master Key).' }
-  if (-not (Test-Path (Join-Path $root 'backend\dist\server.js')) -or -not (Test-Path (Join-Path $root 'frontend\dist\index.html'))) {
+  if (-not (Test-Path (Join-Path $root 'app\.output\cli\infisical.mjs'))) {
     & npm run build | Out-Null
   }
   # MySQL (XAMPP) starten, falls nicht aktiv
@@ -23,7 +23,7 @@ if (-not (Test-Health)) {
     for ($i = 0; $i -lt 60 -and -not (Test-Db); $i++) { Start-Sleep -Milliseconds 500 }
   }
   $ErrorActionPreference = 'Continue'   # Ausgaben auf stderr sind bei nativen Programmen kein Skriptfehler
-  & node --env-file=.env backend/dist/migrate.js 2>&1 | Out-Null   # Datenbank auf aktuellen Stand bringen
+  & node --env-file=.env app/.output/cli/migrate.mjs 2>&1 | Out-Null   # Datenbank auf aktuellen Stand bringen
   $migrateExit = $LASTEXITCODE
   $ErrorActionPreference = 'Stop'
   if ($migrateExit -ne 0) { throw 'Die Datenbank (MySQL, localhost:3306) ist nicht erreichbar. Bitte den MySQL-Server (XAMPP) starten.' }
@@ -31,7 +31,7 @@ if (-not (Test-Health)) {
   $env:COOKIE_SECURE = 'false'   # lokal über http; hinter HTTPS auf true setzen
   $env:APP_ORIGIN = $url
   $env:PORT = "$port"
-  Start-Process node -ArgumentList '--env-file=.env', 'backend/dist/server.js' -WorkingDirectory $root -WindowStyle Hidden `
+  Start-Process node -ArgumentList '--env-file=.env', '--import', './app/.output/cli/infisical.mjs', 'app/.output/server/index.mjs' -WorkingDirectory $root -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $root 'server.out.log') -RedirectStandardError (Join-Path $root 'server.err.log')
   for ($i = 0; $i -lt 40 -and -not (Test-Health); $i++) { Start-Sleep -Milliseconds 500 }
   if (-not (Test-Health)) { throw "Server startet nicht. Siehe server.err.log in $root" }

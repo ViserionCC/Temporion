@@ -16,7 +16,7 @@ Selbst gehostet · Pro Benutzer verschlüsselt (AES-256-GCM) · LDAP / Active Di
 
 **Erfassen & Auswerten**
 - Arbeitsbeginn und -ende, Pausen (als Zeitraum oder Dauer), mehrere Intervalle pro Tag, Arbeit über Mitternacht
-- Abwesenheiten: Urlaub, Krankenstand, Feiertag, Zeitausgleich, Sonstiges
+- Abwesenheiten: Urlaub, Krankenstand, Arztbesuch (fehlende Zeit wird gutgeschrieben), Feiertag, Zeitausgleich, Sonstiges
 - Live-Berechnung von Anwesenheit, Pause, Netto-, Soll- und Differenzzeit sowie Überstunden/Minusstunden
 - Individuelle Sollarbeitszeit pro Wochentag, österreichische Feiertage, Urlaubsjahr ab Eintrittsdatum, automatische Urlaubstage (z. B. 24.12./31.12.)
 - Dashboard mit Tages-, Wochen-, Monats- und Jahreswerten, Überstundenkonto und dezenten Diagrammen
@@ -45,11 +45,13 @@ Selbst gehostet · Pro Benutzer verschlüsselt (AES-256-GCM) · LDAP / Active Di
 
 | Bereich | Technik |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, Radix UI, Recharts, TanStack Query |
-| Backend | Node.js, TypeScript, Express 5 (REST), knex, Argon2id, ldapts |
+| Framework | [TanStack Start](https://tanstack.com/start) (TanStack Router, Vite, Nitro), React 19, TypeScript |
+| Oberfläche | Tailwind CSS v4, Radix UI, Recharts, TanStack Query |
+| API | REST unter `/api` mit [Hono](https://hono.dev), Argon2id, ldapts |
+| Datenzugriff | [Drizzle ORM](https://orm.drizzle.team) (mysql2) mit versionierten SQL-Migrationen |
 | Datenbank | MySQL ≥ 8 / MariaDB ≥ 10.4 |
 | Excel | Python 3 + openpyxl (befüllt die Originalvorlage) |
-| Gemeinsam | `@azb/shared`: Datenmodelle und Berechnungslogik für Backend und Frontend |
+| Gemeinsam | `@azb/shared`: Datenmodelle und Berechnungslogik für Server und Oberfläche |
 
 ---
 
@@ -102,7 +104,7 @@ Das Container-Dateisystem ist schreibgeschützt, der Prozess läuft als Nicht-Ro
 
 ## Installation ohne Docker
 
-**Voraussetzungen:** Node.js ≥ 20, Python ≥ 3.10, MySQL/MariaDB.
+**Voraussetzungen:** Node.js ≥ 22.9, Python ≥ 3.10, MySQL/MariaDB.
 
 ```powershell
 npm install
@@ -111,10 +113,10 @@ Copy-Item .env.example .env        # Linux/macOS: cp .env.example .env
 npm run genkey                     # Ausgabe als MASTER_KEY in .env eintragen
 ```
 
-`.env` anpassen (Datenbankzugang, `MASTER_KEY`). Die Datei enthält Zugangsdaten und Schlüssel, ist in `.gitignore` eingetragen und darf **nie** eingecheckt werden.
+`.env` anpassen (Datenbankzugang, `MASTER_KEY`). Für `npm start` setzen Sie `APP_ORIGIN=http://localhost:3001` (für `npm run dev` bleibt es `http://localhost:5173`); der CSRF-Schutz lehnt Anmeldungen von einer anderen Adresse ab. Die Datei enthält Zugangsdaten und Schlüssel, ist in `.gitignore` eingetragen und darf **nie** eingecheckt werden.
 
 ```powershell
-npm run dev                        # Entwicklung: API :3001 + Oberfläche :5173
+npm run dev                        # Entwicklung (Hot Reload): Oberfläche + API auf http://localhost:5173
 # oder Produktion (ein Prozess):
 npm run build
 npm start                          # http://localhost:3001
@@ -152,6 +154,27 @@ Alle Einstellungen kommen aus Umgebungsvariablen. Es gibt keine Zugangsdaten im 
 | `PYTHON_BIN` · `EXCEL_TEMPLATE_PATH` | Python-Aufruf und Pfad der Excel-Vorlage | `python` · `./excel/templates/…` |
 
 Vorlagen: [`.env.example`](.env.example) (ohne Docker) und [`.env.docker.example`](.env.docker.example) (Docker).
+
+### Secrets aus Infisical laden (optional)
+
+Statt `MASTER_KEY` und Datenbankzugang in der `.env` zu halten, kann die App sie beim Start aus [Infisical](https://infisical.com) lesen (Cloud oder selbst gehostet).
+
+1. In Infisical im Projekt die Secrets mit denselben Namen wie oben anlegen, z. B. `MASTER_KEY`, `MASTER_KEY_ID`, `DB_PASSWORD`.
+   **Bei einer bestehenden Installation genau den bisherigen `MASTER_KEY` übernehmen**, sonst sind die Daten nicht lesbar.
+2. Eine **Machine Identity** mit *Universal Auth* erstellen und ihr nur Leserechte auf dieses Projekt, diese Umgebung und diesen Pfad geben.
+3. In `.env` eintragen und die App neu starten:
+
+| Variable | Bedeutung | Standard |
+|---|---|---|
+| `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` · `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` | Zugangsdaten der Machine Identity | – |
+| `INFISICAL_PROJECT_ID` | Projekt-ID | – |
+| `INFISICAL_ENVIRONMENT` · `INFISICAL_SECRET_PATH` | Umgebung (Slug) und Ordner | `prod` · `/` |
+| `INFISICAL_DOMAIN` | Adresse, z. B. `https://eu.infisical.com` oder die eigene Instanz | `https://us.infisical.com` |
+
+- Übernommen werden `APP_ORIGIN`, `TRUST_PROXY`, `COOKIE_SECURE`, `SESSION_TTL_HOURS`, `LOG_LEVEL`, `DB_*` und `MASTER_*`. Werte aus Infisical haben **Vorrang** vor der `.env`, alles andere wird ignoriert.
+- Ist Infisical beim Start nicht erreichbar oder der Zugang ungültig, startet die App nicht. Eine laufende App braucht Infisical nicht. Geänderte Werte gelten nach einem Neustart.
+- Docker: `DB_PASSWORD` und `DB_ROOT_PASSWORD` braucht auch der mitgelieferte Datenbank-Container, sie bleiben daher in der `.env`. `MASTER_KEY` kann dort leer bleiben. Mit eigener Datenbank kann auch `DB_PASSWORD` nach Infisical.
+- Den `MASTER_KEY` weiterhin zusätzlich außerhalb von Infisical sichern.
 
 ---
 
@@ -192,31 +215,36 @@ Wiederherstellung: Datenbank einspielen, mit **demselben** Master Key starten. E
 docker compose pull && docker compose up -d
 
 # ohne Docker
+# laufende App vorher beenden (sonst kann der Build die Programmdateien nicht ersetzen)
 git pull && npm install && python -m pip install -r excel/requirements.txt
 npm run build && npm start
 ```
 
 Vorher ein Backup anlegen (siehe oben). Migrationen sind additiv und laufen beim Start automatisch.
 
-**Master Key rotieren:** neuen Key mit `npm run genkey` (oder `openssl rand -base64 32`) erzeugen, den alten als `MASTER_KEYS_PREVIOUS=k1:<alter-key>` eintragen, den neuen als `MASTER_KEY` mit `MASTER_KEY_ID=k2` setzen und `npm run rotate-master-key -w backend` ausführen. Danach `MASTER_KEYS_PREVIOUS` wieder leeren.
+**Master Key rotieren:** neuen Key mit `npm run genkey` (oder `openssl rand -base64 32`) erzeugen, den alten als `MASTER_KEYS_PREVIOUS=k1:<alter-key>` eintragen, den neuen als `MASTER_KEY` mit `MASTER_KEY_ID=k2` setzen und `npm run rotate-master-key` ausführen. Danach `MASTER_KEYS_PREVIOUS` wieder leeren. Mit Docker: `docker compose exec app node .output/cli/rotate-master-key.mjs`.
 
 ## Tests
 
 ```bash
-npm test             # shared, backend, frontend und Excel
+npm test             # shared, App (Server und Oberfläche) und Excel
 npm run typecheck
 ```
 
-Die Backend-Tests laufen gegen die konfigurierte Datenbank, aber ausschließlich mit dem Tabellenpräfix `test_`. Produktivtabellen werden nicht berührt.
+Die Server-Tests laufen gegen die konfigurierte Datenbank, aber ausschließlich mit dem Tabellenpräfix `test_`. Produktivtabellen werden nicht berührt.
 
 ## Projektstruktur
 
 ```
-shared/     Datenmodelle (API-Vertrag), Berechnungslogik, Tests
-backend/    REST-API, Migrationen, Verschlüsselung, Auth, LDAP, Excel-Brücke, Tests
-excel/      Python-Export/-Import, Originalvorlage, pytest
-frontend/   React-Oberfläche
-docker/     Startskript des Containers
+shared/          Datenmodelle (API-Vertrag), Berechnungslogik, Tests
+app/             TanStack-Start-Anwendung
+  src/routes/      Seiten (TanStack Router, dateibasiert) und die API-Route /api/*
+  src/server/      REST-API (Hono), Drizzle-Schema und Migrationen, Verschlüsselung, Auth, LDAP, Excel-Brücke
+  src/pages/       Seiten-Komponenten, dazu components/, hooks/, providers/
+  scripts/         Werkzeuge, z. B. Master-Key-Rotation
+  tests/           Server-Integrationstests (echte Datenbank, Präfix test_)
+excel/           Python-Export/-Import, Originalvorlage, pytest
+docker/          Startskript des Containers
 docs/       Dokumentation
 ```
 
@@ -226,7 +254,7 @@ docs/       Dokumentation
 [Sicherheit & Verschlüsselung](docs/SECURITY.md) ·
 [Excel-Zuordnung](docs/EXCEL.md) ·
 [LDAP/AD](docs/LDAP.md) ·
-[Backend](docs/BACKEND.md) ·
-[Frontend](docs/FRONTEND.md) ·
+[Server](docs/BACKEND.md) ·
+[Oberfläche](docs/FRONTEND.md) ·
 [Testkonzept](docs/TESTKONZEPT.md) ·
 [QA-Bericht](docs/QA-BERICHT.md)

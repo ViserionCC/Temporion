@@ -1,7 +1,7 @@
 # Excel-Modul: Export & Import
 
-Eigentümer: Excel-Agent. Code: `excel/azb_excel/` (Python 3 + openpyxl), Node-Brücke `backend/src/excel/`,
-Router `backend/src/routes/export.ts` und `backend/src/routes/import.ts`.
+Eigentümer: Excel-Agent. Code: `excel/azb_excel/` (Python 3 + openpyxl), Node-Brücke `app/src/server/excel/`,
+Router `app/src/server/routes/export.ts` und `app/src/server/routes/import.ts`.
 
 ## 1. Analyse der Dateien
 
@@ -68,8 +68,8 @@ ergänzt daher keine Summe.
 
 ### 2.1 Ablauf
 1. Backend (`GET /api/export`) lädt Einträge (`listDayRecords`) und Einstellungen (`getUserSettings`), berechnet
-   mit `buildDaySummaries` (`@azb/shared`) und gruppiert pro Monat (`summariesToMonths`, `backend/src/excel/mapping.ts`).
-2. `generateExport()` (`backend/src/excel/bridge.ts`) startet `PYTHON_BIN excel/azb_excel/cli.py export`
+   mit `buildDaySummaries` (`@azb/shared`) und gruppiert pro Monat (`summariesToMonths`, `app/src/server/excel/mapping.ts`).
+2. `generateExport()` (`app/src/server/excel/bridge.ts`) startet `PYTHON_BIN excel/azb_excel/cli.py export`
    (ohne Shell, cwd `excel/`, Timeout 60 s), JSON per stdin, Ausgabe in `os.tmpdir()/azb-excel-XXXX/export.xlsx`;
    Datei wird gelesen, das Temp-Verzeichnis danach gelöscht. stderr geht nie an den Client.
 3. Python lädt die Vorlage, **befüllt** sie (nicht nachgebaut) und speichert. Danach Nachbearbeitung des XML:
@@ -109,7 +109,7 @@ Audit: `audit(req, 'export', undefined, { mode, sheets })` – **keine Datumswer
 | H r | Tagesarbeitszeit in **Dezimalstunden** (z. B. `8`, `5,5`, `8,75`), Formel `=ROUND((MOD(Gr-Fr,1)+MOD(Dr-Cr,1))*24,2)` (MOD für Mitternacht); bei **Urlaub und Feiertag bleibt H leer** (Import: Gutschrift = Sollzeit) | `Standard` |
 | I r | Notizen (Tagesnotiz, Abwesenheitsnotiz, Zusatzinfos, durch „; “ getrennt) | + „an Zellgröße anpassen“ |
 
-Abwesenheit ohne Arbeitszeit: C = `URLAUB` (vacation), `KRANK` (sick), `FEIERTAG` (holiday), `ZA` (comp_time),
+Abwesenheit ohne Arbeitszeit: C = `URLAUB` (vacation), `KRANK` (sick), `ARZT` (doctor), `FEIERTAG` (holiday), `ZA` (comp_time),
 `ABWESEND` (other); H = Gutschrift (`calc.creditedMinutes`) als Wert `[h]:mm`, I = Abwesenheitsnotiz.
 Gesetzlicher Feiertag **ohne Eintrag**: C = `FEIERTAG`, I = Name des Feiertags, H leer (wie in den Alt-Dateien).
 
@@ -151,7 +151,7 @@ Python rechnet nicht selbst; es erzeugt die Formel, wertet sie nach und schreibt
 ```
 Ausgabe stdout: `{"ok": true, "sheets": [...], "outputPath": "..."}`. Exit-Codes: 0 ok, 2 fachlicher Fehler
 (`EXCEL_ERROR: <deutsche Meldung ohne Daten>` auf stderr), 1 intern (nur Fehlertyp), 64 falscher Aufruf.
-TypeScript-Typen: `ExcelExportInput`/`ExcelExportMonth`/`ExcelExportDay` in `backend/src/excel/bridge.ts`.
+TypeScript-Typen: `ExcelExportInput`/`ExcelExportMonth`/`ExcelExportDay` in `app/src/server/excel/bridge.ts`.
 
 ## 3. Import
 
@@ -174,7 +174,7 @@ Max. 3000 Tage pro Commit (globales JSON-Limit 1 MB). Audit `import.preview` / `
 * **Halbe Einträge** (nur Beginn oder nur Ende, Beginn = Ende): Zeitpaar wird übersprungen, gesammelte Warnung pro
   Blatt. Bleibt am Tag nichts übrig, wird der Tag nicht importiert (betrifft v. a. vorbelegte Zukunftstage `08:00`).
 * **Abwesenheit**: Text in C (oder D = geplant) → `URLAUB`→vacation, `FEIERTAG`/`Feiertag`→holiday,
-  `KRANK`/`KRANKENSTAND`→sick, `ZA`/`ZEITAUSGLEICH`→comp_time, sonstiger Text→other (Text als Abwesenheitsnotiz).
+  `KRANK`/`KRANKENSTAND`→sick, `ARZT`/`ARZTBESUCH`→doctor, `ZA`/`ZEITAUSGLEICH`→comp_time, sonstiger Text→other (Text als Abwesenheitsnotiz).
   `creditedMinutes` = Wert aus H; **Ausnahme Feiertag → `null`** (siehe 4.). Text in Spalte D (geplanter Urlaub)
   wird als Urlaub übernommen, mit Warnung.
 * **Notizen** aus I nur, wenn Text und keine Formel (Wochensummen `=SUM(...)` werden ignoriert). E, J und
@@ -225,8 +225,9 @@ Zukunftstage Dez. 2026 – März 2027, geplanter Urlaub, März 2026 doppelt). St
   Druckeinstellungen, Ränder, Kopf/Fuß roh-XML-identisch, Blattreihenfolge, Vorlage per Hash unverändert),
   Mehrmonats-/Zeitraum-Export, Mitternacht, Pausenmodi, Abwesenheiten, Import beider Alt-Dateien, synthetische
   Sonderfälle, Rundreise Export→Import, CLI. Mit LibreOffice (falls installiert): CSV-Konvertierung prüft
-  berechnete Werte, PDF-Konvertierung prüft 1 Seite pro Monat. Ausgaben in `excel/tests/output/` (gitignored).
-* `npx vitest run test/excel-bridge.test.ts` (im `backend/`) – Brücke, Mapping, Router mit gemockten Services
+  berechnete Werte, PDF-Konvertierung prüft 1 Seite pro Monat. Ausgaben in einem temporären
+  Verzeichnis je Lauf (`pytest --basetemp=<ordner>`, um sie anzusehen).
+* `npx vitest run tests/excel-bridge.test.ts` (im `app/`) – Brücke, Mapping, Router mit gemockten Services
   (keine DB nötig).
 * Python-Abhängigkeiten: `excel/requirements.txt` (openpyxl, empfohlen defusedxml, pytest).
 * Manuell: `cd excel && python -m azb_excel.export < eingabe.json`,

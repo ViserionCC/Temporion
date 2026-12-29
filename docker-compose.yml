@@ -45,9 +45,17 @@ services:
       DB_USER: ${DB_USER:-azb}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_TABLE_PREFIX: ${DB_TABLE_PREFIX:-}
-      MASTER_KEY: ${MASTER_KEY:?MASTER_KEY in .env setzen (openssl rand -base64 32)}
+      # Pflicht (openssl rand -base64 32), außer der Schlüssel kommt aus Infisical. Der Container prüft das beim Start.
+      MASTER_KEY: ${MASTER_KEY:-}
       MASTER_KEY_ID: ${MASTER_KEY_ID:-k1}
       MASTER_KEYS_PREVIOUS: ${MASTER_KEYS_PREVIOUS:-}
+      # Optional: Konfiguration aus Infisical laden (siehe README). Leer = aus.
+      INFISICAL_DOMAIN: ${INFISICAL_DOMAIN:-}
+      INFISICAL_PROJECT_ID: ${INFISICAL_PROJECT_ID:-}
+      INFISICAL_ENVIRONMENT: ${INFISICAL_ENVIRONMENT:-prod}
+      INFISICAL_SECRET_PATH: ${INFISICAL_SECRET_PATH:-/}
+      INFISICAL_UNIVERSAL_AUTH_CLIENT_ID: ${INFISICAL_UNIVERSAL_AUTH_CLIENT_ID:-}
+      INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET: ${INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET:-}
     read_only: true
     tmpfs:
       - /tmp

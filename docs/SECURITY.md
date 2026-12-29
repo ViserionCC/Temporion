@@ -1,7 +1,7 @@
 # Sicherheitskonzept
 
 Dieses Dokument beschreibt, wie die Arbeitszeiterfassung Daten schützt, wo die Grenzen dieses Schutzes
-liegen und was beim Betrieb zu beachten ist. Technische Details: `backend/src/crypto/`, `backend/src/security/`,
+liegen und was beim Betrieb zu beachten ist. Technische Details: `app/src/server/crypto/`, `app/src/server/security/`,
 Vertrag in `docs/ARCHITECTURE.md` (Abschnitte 3–5).
 
 ---
@@ -90,6 +90,13 @@ desselben Benutzers denselben Tag betreffen** und – zusammen mit `created_at`/
 
 ## 5. Master Key: Erzeugung und Rotation
 
+### Ablage in Infisical (optional)
+Mit `INFISICAL_*` lädt die App den Master Key beim Start aus Infisical (`app/src/server/infisical.ts`, Einrichtung: README).
+Er liegt dann nicht mehr in der `.env`, wohl aber die Zugangsdaten der Machine Identity: Wer die `.env` lesen kann, kann
+den Schlüssel weiterhin abrufen. Der Gewinn sind Zugriffsprotokoll, Widerruf und zentrale Rotation. Übernommen wird nur
+eine feste Liste von Variablen, Weiterleitungen werden nicht befolgt, Werte erscheinen nicht im Log, und die Zugangsdaten
+werden nach dem Laden aus der Prozessumgebung entfernt. Bei der Rotation (unten) die Werte in Infisical statt in `.env` ändern.
+
 ### Erzeugung (Erstinstallation)
 
 1. `npm run genkey` ausführen – gibt 32 zufällige Bytes als Base64 (44 Zeichen) aus.
@@ -112,7 +119,7 @@ die eigentlichen Arbeitszeitdaten müssen nicht angefasst werden.
    MASTER_KEYS_PREVIOUS=k1:<alter Key>
    ```
    Ab jetzt wird mit `k2` verschlüsselt; mit `k1` gewrappte Daten bleiben über `MASTER_KEYS_PREVIOUS` lesbar.
-4. Möglichst bei gestoppter App: `npm run rotate-master-key -w backend`.
+4. Möglichst bei gestoppter App: `npm run rotate-master-key`.
    Das Script arbeitet in **einer Transaktion** und ist **idempotent** (erneutes Ausführen schadet nicht). Es
    * wrappt alle DEKs mit dem aktiven Key neu,
    * verschlüsselt E-Mail-Adressen und LDAP-Bind-Passwörter neu,
@@ -157,7 +164,7 @@ Inline-Styles für Diagramme und Popover-Positionen setzen; erlaubt keine Skript
 `form-action 'self'`; `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
 HSTS nur in Produktion. React escaped alle Ausgaben; `dangerouslySetInnerHTML` wird nicht verwendet.
 
-**SQL-Injection:** Ausschließlich parametrisierte Abfragen über knex, keine String-Verkettung von Eingaben,
+**SQL-Injection:** Ausschließlich parametrisierte Abfragen über Drizzle ORM (mysql2), keine String-Verkettung von Eingaben,
 `multipleStatements: false`. Eingaben werden mit zod validiert.
 
 **Rate Limiting:** Login 10 Fehlversuche / 15 min je IP + Benutzername und 50 / 15 min je IP;

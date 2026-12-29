@@ -2,16 +2,18 @@
 
 Stand: 2026-12-14 · QA-Agent · Grundlage: `docs/ARCHITECTURE.md`, `docs/TESTKONZEPT.md`
 
+> **Nachtrag 2026-12-28:** Alle Befunde und Hinweise sind behoben (Tabelle in Abschnitt 3). Die übrigen Abschnitte geben den Stand vom 2026-12-14 wieder.
+
 ## 1. Ergebnis der Testsuites (sequenziell ausgeführt, keine parallelen DB-Läufe)
 
 | Suite | Befehl | Ergebnis |
 |---|---|---|
 | shared (Unit) | `npm test -w shared` | ✅ 2 Dateien, **84 Tests bestanden** (davon 1 `it.fails` = bestätigter Befund F-1) |
-| backend (Integration, MariaDB 10.4.32, Präfix `test_`) | `cd backend && npx vitest run` | ✅ 8 Dateien, **148 Tests bestanden** |
-| frontend (Komponenten) | `cd frontend && npx vitest run` | ✅ 6 Dateien, **47 Tests bestanden** |
+| backend (Integration, MariaDB 10.4.32, Präfix `test_`) | `cd app && npx vitest run --project server` | ✅ 8 Dateien, **148 Tests bestanden** |
+| frontend (Komponenten) | `cd app && npx vitest run --project ui` | ✅ 6 Dateien, **47 Tests bestanden** |
 | excel (pytest) | `python -m pytest excel/tests -q` | ✅ **46 bestanden** |
-| Typprüfung backend | `cd backend && npx tsc --noEmit` | ✅ keine Fehler (inkl. `test/`) |
-| Typprüfung frontend | `npm run typecheck -w frontend` | ✅ keine Fehler |
+| Typprüfung backend | `cd app && npx tsc --noEmit` | ✅ keine Fehler (inkl. `test/`) |
+| Typprüfung frontend | `npm run typecheck` | ✅ keine Fehler |
 | Typprüfung shared | `npm run typecheck -w shared` | ✅ keine Fehler |
 
 Ausgabe-Auszüge:
@@ -35,7 +37,7 @@ der LDAP-Agent noch arbeitete) mit 5 Tests + ldapjs-Parserfehler fehl; danach 4 
   mehrere Pausen, Pausendauer = Arbeitszeit, Gutschrift 0, Feiertag am Wochenende, Nachtschicht über
   Monats-/Jahreswechsel, ISO-KW 53, Schaltjahr, Sommerzeit, Monatssummen mit Lücken, leeres Dashboard,
   `computeBalance` mit Startdatum).
-* `backend/test/e2e.smoke.test.ts` – 24 Schritte: CSRF → Erstregistrierung (Admin) → Registrierung
+* `app/tests/e2e.smoke.test.ts` – 24 Schritte: CSRF → Erstregistrierung (Admin) → Registrierung
   gesperrt → Admin aktiviert → zweiter Benutzer (User) → Settings → Woche inkl. Urlaub und Nachtschicht
   → 409 bei Überschneidung (beide Richtungen) → Wochen-/Monatsliste → Dashboard exakt → Export
   Monat/Jahr/Zeitraum/gesamt (Content-Type, Dateiname, `PK`, Zellwerte per openpyxl inkl.
@@ -52,16 +54,16 @@ Kalenderfunktionen rechnen mit UTC-Mitternacht und verschieben keine Tage.
 
 | ID | Schwere | Ort | Status |
 |---|---|---|---|
-| F-2 | Mittel | `backend/src/routes/export.ts:50` → Audit | **behoben** während QA (Filter in `services/audit.ts`), Regressionstest e2e „12a“ |
-| B-1 | Mittel (Testinfrastruktur) | `backend/test/helpers.ts` `resetDatabase`, e2e | offen |
-| B-2 | Niedrig (Testinfrastruktur) | `excel/tests` (feste Dateien in `excel/tests/output/`) | offen |
-| F-1 | Niedrig | `shared/src/defaults.ts:57` `mergeSettings` | offen, `it.fails` |
-| D-1 | Niedrig | `docs/EXCEL.md` fehlt | offen |
-| H-1 | Hinweis | `shared/src/calc.ts` `validateDayInput` (Pausendauer ohne Intervalle) | Verhalten dokumentiert |
-| H-2 | Hinweis | `shared/src/calc.ts` `statusFor`/`computeDay` (Eintrag nur mit Bemerkung) | Verhalten dokumentiert |
-| H-3 | Hinweis | `backend/src/middleware/error.ts` (413 mit Code `VALIDATION_ERROR`) | Vertragsabweichung |
-| H-4 | Hinweis | Zeitzonenprüfung Frontend ↔ Backend | gering |
-| H-5 | Hinweis | Vertrag nennt `exportRouter` in `backend/src/excel/index.ts`, tatsächlich `backend/src/routes/export.ts` | Doku |
+| F-2 | Mittel | `app/src/server/routes/export.ts:50` → Audit | **behoben** während QA (Filter in `services/audit.ts`), Regressionstest e2e „12a“ |
+| B-1 | Mittel (Testinfrastruktur) | `app/tests/helpers.ts` `resetDatabase`, e2e | **behoben**: `app/tests/global-setup.ts` sperrt die Test-DB je Lauf (`GET_LOCK`), ein zweiter Lauf wartet |
+| B-2 | Niedrig (Testinfrastruktur) | `excel/tests` (feste Dateien in `excel/tests/output/`) | **behoben**: eigenes temporäres Verzeichnis je Lauf |
+| F-1 | Niedrig | `shared/src/defaults.ts:57` `mergeSettings` | **behoben**: `undefined` wird vor dem Zusammenführen entfernt, Test ist ein normales `it` |
+| D-1 | Niedrig | `docs/EXCEL.md` fehlte | **behoben**: Datei ist vorhanden |
+| H-1 | Hinweis | `shared/src/calc.ts` `validateDayInput` (Pausendauer ohne Intervalle) | **behoben**: Oberfläche sendet ohne Arbeitszeit keine Pausendauer |
+| H-2 | Hinweis | `shared/src/calc.ts` `statusFor`/`computeDay` (Eintrag nur mit Bemerkung) | **behoben**: eigene Abwesenheit „Arztbesuch“ (schreibt die fehlende Zeit gut), Hinweis in der Eingabemaske bei reiner Bemerkung |
+| H-3 | Hinweis | `app/src/server/middleware/error.ts` (413 mit Code `VALIDATION_ERROR`) | **behoben**: im Vertrag ergänzt |
+| H-4 | Hinweis | Zeitzonenprüfung Frontend ↔ Backend | **behoben**: beide Seiten prüfen gleich, Aliasse sind erlaubt |
+| H-5 | Hinweis | Vertrag nennt `exportRouter` in `app/src/server/excel/index.ts`, tatsächlich `app/src/server/routes/export.ts` | **behoben**: Vertrag korrigiert |
 
 ### F-2 – Exportzeitraum im Audit-Log (behoben)
 * **Reproduktion:** Benutzer B exportiert `GET /api/export?mode=range&from=2026-11-09&to=2026-11-15`;
@@ -128,14 +130,14 @@ passieren das Frontend, werden aber vom Backend mit 400 abgelehnt. Die Auswahl e
 
 | Prüfung | Ergebnis |
 |---|---|
-| Klartext-Zugangsdaten (das Datenbank-Passwort, Werte von `MASTER_KEY`/`DB_PASSWORD` aus `.env`) in Code/Doku | ✅ keine. Treffer „Passwort123“ nur als Sperrlisten-Beispiel (`backend/test/security.test.ts:74`, `docs/SECURITY.md:140`) |
-| `console.log` mit sensiblen Daten | ✅ nur CLI-Ausgaben (`db/migrate.ts`, `scripts/rotate-master-key.ts`: Zähler/Key-IDs); `frontend/src/components/ErrorBoundary.tsx:18` loggt Renderfehler (Hinweis: kann im Browser Komponentendaten zeigen, nur lokal) |
+| Klartext-Zugangsdaten (das Datenbank-Passwort, Werte von `MASTER_KEY`/`DB_PASSWORD` aus `.env`) in Code/Doku | ✅ keine. Treffer „Passwort123“ nur als Sperrlisten-Beispiel (`app/tests/security.test.ts:74`, `docs/SECURITY.md:140`) |
+| `console.log` mit sensiblen Daten | ✅ nur CLI-Ausgaben (`db/migrate.ts`, `scripts/rotate-master-key.ts`: Zähler/Key-IDs); `app/src/components/ErrorBoundary.tsx:18` loggt Renderfehler (Hinweis: kann im Browser Komponentendaten zeigen, nur lokal) |
 | SQL-Konkatenation | ✅ `db.raw` nur mit konstantem SQL (`services/system.ts:50,57`); Tests nutzen `??`-Platzhalter |
 | `user_id`-Filter auf `work_entries`/`work_intervals`/`absences`/`user_settings` | ✅ alle Abfragen in `services/days.ts`, `services/settings.ts` mit `user_id`; `services/users.ts:254–257` löscht gezielt die Daten des Zielbenutzers (Admin-Löschung, beabsichtigt) |
 | `dangerouslySetInnerHTML` / `innerHTML` / `eval` | ✅ keine |
 | Endpunkte ohne `requireAuth` | ✅ öffentlich nur `/health`, `/auth/csrf`, `/auth/status`, `/auth/register`, `/auth/login`; alle anderen Router in `app.ts` hinter `requireAuth` (+ `requireAdmin` für `/admin`, `/admin/ldap`); `/auth/logout`, `/auth/me`, `/auth/password` mit `requireAuth` |
 | Python-Aufruf | ✅ `spawn` ohne Shell, Timeout, Temp-Verzeichnis wird gelöscht, stderr nicht an Client |
-| Browser-Speicher | ✅ `localStorage` nur Theme und Akzentfarbe (`frontend/src/lib/theme.ts`) |
+| Browser-Speicher | ✅ `localStorage` nur Theme und Akzentfarbe (`app/src/lib/theme.ts`) |
 
 ## 5. Abgleich Frontend-API-Aufrufe ↔ Backend-Routen
 
@@ -150,11 +152,10 @@ passieren das Frontend, werden aber vom Backend mit 400 abgelehnt. Die Auswahl e
 
 Keine Abweichungen bei Pfaden, Methoden oder Request-Bodies gefunden.
 
-## 6. Empfehlungen (Priorität)
+## 6. Empfehlungen
 
-1. **B-1** Test-DB-Sperre/eigenes Präfix pro Lauf (verhindert sporadisch rote Builds).
-2. **F-2-Nachzug:** `from`/`to` in `routes/export.ts` nicht mehr an `audit()` übergeben.
-3. **B-2** pytest-Ausgaben nach `tmp_path`.
-4. **D-1** `docs/EXCEL.md` anlegen.
-5. **F-1** `mergeSettings` gegen `undefined` härten, danach `it.fails` → `it`.
-6. H-1/H-2 UX-Hinweise, H-3/H-5 Vertrag nachziehen.
+Die Empfehlungen zu B-1, B-2, F-1, D-1, H-1, H-3 und H-5 sind umgesetzt, ebenso der Nachzug zu F-2 (`routes/export.ts`
+übergibt `from`/`to` nicht mehr an `audit()`).
+
+Zu H-2: Ein Arztbesuch zählt in Österreich als bezahlte Dienstverhinderung und wird als Abwesenheit „Arztbesuch“ erfasst.
+Eine reine Bemerkung zählt weiterhin als 0 Stunden, die Eingabemaske weist darauf hin.

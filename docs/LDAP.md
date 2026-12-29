@@ -325,7 +325,7 @@ Testbenutzer: `max` / `max-geheim`. Die Werte sind nur Beispiele für eine lokal
 
 ### Automatische Tests
 
-`npx vitest run test/ldap.test.ts` (im Ordner `backend`) startet einen In-Process-LDAP-Server (ldapjs)
+`npx vitest run tests/ldap.test.ts` (im Ordner `app`) startet einen In-Process-LDAP-Server (ldapjs)
 mit einem zur Laufzeit per `openssl` erzeugten, selbstsignierten Zertifikat. Gesucht wird `openssl`
 in `OPENSSL_BIN`, im `PATH` und in den Standardpfaden von Git for Windows. Ohne `openssl` werden die
 LDAPS-Tests übersprungen; die Tests zur Ablehnung unverschlüsselter Verbindungen laufen trotzdem.

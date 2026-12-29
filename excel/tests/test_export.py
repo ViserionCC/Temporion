@@ -326,7 +326,8 @@ def test_absences(output_dir):
         "2026-05-05": absence_day("2026-05-05", "sick", 480, note="Grippe"),
         "2026-05-06": absence_day("2026-05-06", "holiday", 480),
         "2026-05-07": absence_day("2026-05-07", "comp_time", 0),
-        "2026-05-08": absence_day("2026-05-08", "other", 330, note="Arzt"),
+        "2026-05-08": absence_day("2026-05-08", "other", 330, note="Behörde"),
+        "2026-05-12": absence_day("2026-05-12", "doctor", 480),
         # halber Urlaubstag + Arbeit
         "2026-05-11": work_day("2026-05-11", ("08:00", "12:00"),
                                absence={"type": "vacation", "creditedMinutes": 240, "note": ""}),
@@ -336,7 +337,7 @@ def test_absences(output_dir):
     days["days"][13] = empty_day("2026-05-14", holiday="Christi Himmelfahrt")
     out = do_export("absences_2026-05.xlsx", [days], output_dir)
     ws = load_workbook(out).active
-    expect = {4: ("URLAUB", 540), 5: ("KRANK", 480), 6: ("FEIERTAG", 480), 7: ("ZA", 0), 8: ("ABWESEND", 330)}
+    expect = {4: ("URLAUB", 540), 5: ("KRANK", 480), 6: ("FEIERTAG", 480), 7: ("ZA", 0), 8: ("ABWESEND", 330), 12: ("ARZT", 480)}
     for d, (text, minutes) in expect.items():
         r = ex.day_row(d)
         assert ws[f"C{r}"].value == text
@@ -346,7 +347,7 @@ def test_absences(output_dir):
             assert as_minutes(ws[f"H{r}"].value) == minutes
         assert ws[f"D{r}"].value is None
     assert ws[f"I{ex.day_row(5)}"].value == "Grippe"
-    assert ws[f"I{ex.day_row(8)}"].value == "Arzt"
+    assert ws[f"I{ex.day_row(8)}"].value == "Behörde"
 
     r = ex.day_row(11)
     assert ws[f"C{r}"].value == dt.time(8, 0)

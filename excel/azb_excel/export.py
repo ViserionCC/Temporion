@@ -70,6 +70,7 @@ FMT_MINUTES = "0"
 ABSENCE_TEXT = {
     "vacation": "URLAUB",
     "sick": "KRANK",
+    "doctor": "ARZT",
     "holiday": "FEIERTAG",
     "comp_time": "ZA",
     "other": "ABWESEND",

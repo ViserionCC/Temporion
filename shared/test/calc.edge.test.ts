@@ -182,6 +182,17 @@ describe('Abwesenheit & Gutschrift', () => {
     expect(c.diffMinutes).toBe(0);
   });
 
+  it('Arztbesuch: schreibt die auf das Soll fehlende Zeit gut, ohne Überstunden', () => {
+    const doctor = { type: 'doctor' as const, creditedMinutes: null, note: '' };
+    expect(computeDay(day({ absence: doctor }), 480)).toMatchObject({ creditedMinutes: 480, diffMinutes: 0 });
+    expect(computeDay(day({ intervals: [iv('08:00', '12:00')], absence: doctor }), 480)).toMatchObject({ creditedMinutes: 240, diffMinutes: 0 });
+    expect(computeDay(day({ intervals: [iv('08:00', '17:00')], absence: doctor }), 480)).toMatchObject({ creditedMinutes: 0, diffMinutes: 60 });
+    expect(computeDay(day({ absence: doctor }), 0).actualMinutes).toBe(0);
+    expect(computeDay(day({ intervals: [iv('08:00', '12:00')], absence: { ...doctor, creditedMinutes: 90 } }), 480).diffMinutes).toBe(-150);
+    const [d] = buildDaySummaries('2026-03-02', '2026-03-02', [rec('2026-03-02', { absence: doctor })], S40, '2026-03-10');
+    expect(d.status).toBe('recorded');
+  });
+
   it('Eintrag nur mit Bemerkung zählt als erfasst mit Ist 0 (Differenz = −Soll)', () => {
     // Dokumentiertes Verhalten (siehe QA-Bericht, Hinweis H-2)
     const days = buildDaySummaries('2026-03-02', '2026-03-02', [rec('2026-03-02', { note: 'Arzt' })], S40, '2026-03-10');

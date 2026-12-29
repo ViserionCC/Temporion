@@ -8,43 +8,50 @@ Dieses Dokument ist der **verbindliche Vertrag** zwischen allen Teilen der Anwen
 ```
 arbeitsaufzeichung/
 ├── shared/      @azb/shared – Typen (API-Vertrag), Berechnungslogik, Datum, Feiertage, Formatierung
-├── backend/     @azb/backend – Node.js + TypeScript + Express 5, REST /api, MySQL/MariaDB via knex
-│   └── src/
-│       ├── server.ts / app.ts      App-Factory createApp() + Start
-│       ├── config.ts               Umgebungsvariablen (zod-validiert)
-│       ├── db/                     knex-Instanz, Migrationen, migrate.ts
-│       ├── crypto/                 Envelope-Verschlüsselung (AES-256-GCM, DEK pro Benutzer)
-│       ├── security/               Argon2id, CSRF, Rate Limiting, Security-Header
-│       ├── auth/                   Sessions, Registrierung, Login
-│       ├── ldap/                   LDAP/AD-Anbindung
-│       ├── excel/                  Node-Brücke zum Python-Excel-Modul
-│       ├── services/               Fachlogik (days, settings, users, audit, system)
-│       ├── routes/                 Express-Router
-│       └── middleware/             requireAuth, requireAdmin, Fehlerbehandlung
+├── app/         @azb/app – TanStack Start (TanStack Router, Vite, Nitro), React 19, TypeScript
+│   ├── src/routes/             dateibasierte Seiten (__root, _public/*, _app/*) und die API-Route api.$.ts
+│   ├── src/pages, components,  Oberfläche (Tailwind CSS v4, Radix UI), Hooks, Provider
+│   │   hooks, providers, lib
+│   ├── src/start.ts            Request-Middleware: Sicherheits-Header mit CSP-Nonce für HTML
+│   ├── src/server/             alles Serverseitige
+│   │   ├── app.ts                  Hono-App createApp() (Router-Zusammenbau, Middleware-Reihenfolge)
+│   │   ├── startup.ts, nitro-plugin.ts  Start: Krypto prüfen, Migrationen, Aufräum-Timer, Shutdown
+│   │   ├── config.ts               Umgebungsvariablen (zod-validiert)
+│   │   ├── db/                     Drizzle-Schema (schema.ts), Verbindung, SQL-Migrationen, Migrationsläufer
+│   │   ├── crypto/                 Envelope-Verschlüsselung (AES-256-GCM, DEK pro Benutzer)
+│   │   ├── security/               Argon2id, CSRF, Rate Limiting, Security-Header
+│   │   ├── auth/, ldap/, excel/    Sitzungen/Login, LDAP/AD, Node-Brücke zum Python-Excel-Modul
+│   │   ├── services/               Fachlogik (days, settings, users, audit, system)
+│   │   ├── routes/                 Hono-Router, middleware/ (requireAuth, requireAdmin, Fehlerbehandlung)
+│   │   └── http/                   Request-Kontext (Client-IP, Benutzer), Body-/Upload-Helfer
+│   ├── scripts/                rotate-master-key.ts (wird mit tsup nach .output/cli gebündelt)
+│   └── tests/                  Server-Integrationstests (echte DB, Präfix test_)
 ├── excel/       Python 3 + openpyxl: Export in Originalvorlage, Import der Alt-Dateien
-│   └── templates/Arbeitszeitaufzeichnung_Vorlage.xlsx   (Kopie der Originalvorlage, nur lesend)
-├── frontend/    React 19 + TypeScript + Vite + Tailwind CSS v4 + Radix UI (shadcn-Stil)
+│   └── templates/Arbeitszeitaufzeichung_Vorlage.xlsx   (Kopie der Originalvorlage, nur lesend)
 └── docs/        Dokumentation
 ```
 
-* Dev: Backend `http://localhost:3001`, Frontend (Vite) `http://localhost:5173` mit Proxy `/api → 3001`.
-* Produktion: `npm run build && npm start` – das Backend liefert `frontend/dist` statisch aus (gleiche Origin).
-* Abhängigkeiten sind **bereits installiert** (npm workspaces). Kein Agent führt `npm install` aus, ohne
-  dass der Lead zustimmt (paralleles Installieren zerstört den Lockfile).
+* Dev: `npm run dev` startet Vite mit Hot Reload auf `http://localhost:5173` (Oberfläche **und** API, gleiche Origin);
+  dafür `APP_ORIGIN=http://localhost:5173` in `.env`.
+* Produktion: `npm run build && npm start` – Nitro startet `app/.output/server/index.mjs` (Oberfläche + API auf einem Port).
+* Die Seiten werden im Browser gerendert (`defaultSsr: false`); der Server liefert nur die HTML-Hülle. Entschlüsselte
+  Daten gelangen so nie ins ausgelieferte HTML.
+* Die REST-API (Pfade, Formate, Fehlercodes, siehe unten) ist unabhängig vom Framework dokumentiert und unverändert.
 
 ## 2. Konventionen
 
 * Sprache der Oberfläche und aller Fehlermeldungen: **Deutsch**. Zeitzone **Europe/Vienna**.
 * API-JSON: camelCase. Datum `YYYY-MM-DD`, Uhrzeit `HH:mm` (24 h), Dauern in **Minuten** (int).
 * UI-Anzeige: Datum `TT.MM.JJJJ`, Zeiten 24 h, Dauern `H:MM` (`formatMinutes` aus shared).
-* DB: snake_case, alle Tabellennamen über `tbl('name')` (berücksichtigt `DB_TABLE_PREFIX`).
+* DB: snake_case-Spalten; die Tabellen sind in `app/src/server/db/schema.ts` definiert (Drizzle, camelCase-Felder), der Name
+  trägt automatisch den `DB_TABLE_PREFIX`.
 * Alle Typen, die über die API gehen, kommen aus `@azb/shared` (`shared/src/types.ts`).
 * Berechnungen ausschließlich über `@azb/shared` (`computeDay`, `buildDaySummaries`, `summarizePeriod`,
   `computeBalance`, `buildDashboard`, `validateDayInput`, `checkOverlapWithNextDay`, `targetForDate`).
 * Fehlerformat (Status ≥ 400): `{ "error": { "code": "...", "message": "deutscher Text", "details"?: ... } }`
-  Codes: `VALIDATION_ERROR` 400, `UNAUTHORIZED` 401, `CSRF_INVALID` 403, `FORBIDDEN` 403, `NOT_FOUND` 404,
+  Codes: `VALIDATION_ERROR` 400 (413 bei zu großer Anfrage), `UNAUTHORIZED` 401, `CSRF_INVALID` 403, `FORBIDDEN` 403, `NOT_FOUND` 404,
   `CONFLICT` 409, `RATE_LIMITED` 429, `REGISTRATION_DISABLED` 403, `INTERNAL` 500.
-  Backend wirft `new AppError(status, code, message, details?)` aus `backend/src/errors.ts`.
+  Backend wirft `new AppError(status, code, message, details?)` aus `app/src/server/errors.ts`.
   Interne Fehler: keine Stacktraces/SQL an den Client, Logging ohne sensible Daten.
 
 ## 3. Authentifizierung & Sessions
@@ -57,7 +64,7 @@ arbeitsaufzeichung/
   und liefert `{ csrfToken }`. Jeder Request mit Methode POST/PUT/PATCH/DELETE muss Header
   `X-CSRF-Token` = Cookie-Wert senden (konstantzeitiger Vergleich), zusätzlich Origin/Referer-Prüfung
   gegen `APP_ORIGIN` bzw. Host. Gilt auch für Login/Registrierung.
-* `req.user` (gesetzt durch `requireAuth` aus `backend/src/middleware/auth.ts`):
+* Benutzer im Request-Kontext (`userOf(c)`, gesetzt durch `requireAuth` aus `app/src/server/middleware/auth.ts`):
   `{ id: number; username: string; email: string; role: 'admin'|'user'; authSource: 'local'|'ldap'|'ad' }`.
 * Erstregistrierung atomar: Transaktion + `SELECT … FROM app_settings WHERE id=1 FOR UPDATE`.
   Ist `admin_initialized = 0`, wird der neue Benutzer `admin` und das Flag gesetzt – sonst `user`.
@@ -67,7 +74,7 @@ arbeitsaufzeichung/
   `password_hash = NULL`) – **nie automatisch admin**. Lokale Benutzer melden sich lokal an; ein
   lokaler Account wird nie durch LDAP ersetzt (Kollision Benutzername → Login nur lokal).
 
-## 4. Verschlüsselung (Modul `backend/src/crypto`, Eigentümer: Security-Agent)
+## 4. Verschlüsselung (Modul `app/src/server/crypto`, Eigentümer: Security-Agent)
 
 * Master Key (KEK): `MASTER_KEY` (Base64, 32 Byte), Kennung `MASTER_KEY_ID`; alte Keys für Rotation in
   `MASTER_KEYS_PREVIOUS` (`id:base64,id:base64`). Nie in DB/Code/Logs.
@@ -82,7 +89,7 @@ arbeitsaufzeichung/
 * AAD bindet Chiffrat an Tabelle, Benutzer und Datensatz: `"<table>:<userId>:<recordId>"`
   (z. B. `work_entries:7:3f2a…`). Vertauschen/Manipulieren ⇒ Entschlüsselung schlägt fehl.
 
-**Schnittstelle (`backend/src/crypto/index.ts`):**
+**Schnittstelle (`app/src/server/crypto/index.ts`):**
 
 ```ts
 export function initCrypto(): void;                                   // validiert ENV, wirft bei Fehler
@@ -97,10 +104,10 @@ export async function deleteUserKeys(trx: Knex.Transaction, userId: number): Pro
 export async function getEncryptionStatus(): Promise<SystemInfo['encryption']>;
 export class DecryptionError extends Error {}
 ```
-Rotation: `npm run rotate-master-key -w backend` (Script `backend/scripts/rotate-master-key.ts`) wrappt alle DEKs
+Rotation: `npm run rotate-master-key` (Script `app/scripts/rotate-master-key.ts`) wrappt alle DEKs
 mit dem aktiven Master Key neu; zusätzlich ist DEK-Rotation pro Benutzer über `key_version` vorgesehen.
 
-**Sicherheitsmodul (`backend/src/security/`, Eigentümer: Security-Agent):**
+**Sicherheitsmodul (`app/src/server/security/`, Eigentümer: Security-Agent):**
 
 ```ts
 // password.ts
@@ -113,12 +120,14 @@ export const csrfProtection: RequestHandler;           // prüft Header/Cookie +
 // rateLimit.ts
 export const loginLimiter: RequestHandler; export const registerLimiter: RequestHandler; export const apiLimiter: RequestHandler;
 // headers.ts
-export const securityHeaders: RequestHandler;          // helmet inkl. strikter CSP (self), keine Inline-Skripte
+export function securityHeaderMap(opts?): Record<string,string>; // strikte CSP (self + Nonce), HSTS in production
 ```
 
 ## 5. Datenbank (Eigentümer Migrationen: Backend-Agent)
 
-knex-Migrationen in `backend/src/db/migrations/`, Migrationstabelle `${prefix}knex_migrations`.
+SQL-Migrationen in `app/src/server/db/migrations.ts` (001–006, `{p}` = Tabellenpräfix), Läufer `db/migrate.ts` mit
+Datenbank-Lock. Die Migrationstabelle heißt weiter `${prefix}knex_migrations` (Format der früheren Installation),
+damit bestehende Datenbanken nahtlos weiterlaufen.
 Die App legt nur eigene Tabellen an und verändert keine fremden Tabellen.
 Persönliche Arbeitszeitdaten liegen **ausschließlich verschlüsselt** in `payload_enc`-Spalten.
 
@@ -145,20 +154,20 @@ Persönliche Arbeitszeitdaten liegen **ausschließlich verschlüsselt** in `payl
 **Service-Schnittstellen (Backend-Agent, von anderen Modulen genutzt):**
 
 ```ts
-// backend/src/db/knex.ts
+// app/src/server/db/index.ts
 export const db: Knex; export function tbl(name: string): string;
-// backend/src/services/days.ts
+// app/src/server/services/days.ts
 export async function listDayRecords(userId: number, from?: ISODate, to?: ISODate): Promise<DayRecord[]>; // sortiert aufsteigend
 export async function getDayRecord(userId: number, date: ISODate): Promise<DayRecord | null>;
 export async function upsertDay(userId: number, date: ISODate, input: DayInput): Promise<DayRecord>; // validiert, prüft Überschneidungen
 export async function deleteDay(userId: number, date: ISODate): Promise<void>;
-// backend/src/services/settings.ts
+// app/src/server/services/settings.ts
 export async function getUserSettings(userId: number): Promise<UserSettings>; // mergeSettings(...)
-// backend/src/services/audit.ts
+// app/src/server/services/audit.ts
 export async function audit(req: Request | null, action: string, target?: { type: string; id: string | number }, details?: Record<string, unknown>): Promise<void>;
-// backend/src/middleware/auth.ts
+// app/src/server/middleware/auth.ts
 export const requireAuth: RequestHandler; export const requireAdmin: RequestHandler;
-// backend/src/errors.ts
+// app/src/server/errors.ts
 export class AppError extends Error { constructor(status: number, code: string, message: string, details?: unknown) }
 ```
 
@@ -201,7 +210,7 @@ Alle Pfade unter `/api`. Auth = Session erforderlich, Admin = Rolle admin.
 
 Administratoren erhalten **keine** Endpunkte, über die sie Arbeitszeitdaten anderer Benutzer lesen können.
 
-## 7. LDAP/AD-Modul (`backend/src/ldap/`, Eigentümer: LDAP-Agent)
+## 7. LDAP/AD-Modul (`app/src/server/ldap/`, Eigentümer: LDAP-Agent)
 
 ```ts
 export async function getLdapConfig(kind: LdapKind): Promise<(LdapConfig & { bindPassword: string | null }) | null>;
@@ -212,21 +221,20 @@ export const ldapAdminRouter: Router; // gemountet unter /api/admin/ldap (hinter
 ```
 Nur `ldaps://` oder StartTLS – keine unverschlüsselten Verbindungen. Benutzername im Filter wird escaped (RFC 4515).
 
-## 8. Excel (`excel/` + `backend/src/excel/`, Eigentümer: Excel-Agent)
+## 8. Excel (`excel/` + `app/src/server/excel/`, Eigentümer: Excel-Agent)
 
 ```ts
-// backend/src/excel/index.ts
+// app/src/server/excel/index.ts
 export async function generateExport(input: ExcelExportInput): Promise<Buffer>;
 export async function parseImport(file: Buffer): Promise<{ days: Array<{ date: ISODate; input: DayInput }>; warnings: string[] }>; // `exists` setzt der Router
-export const exportRouter: Router; // /api/export (hinter requireAuth)
-export const importRouter: Router; // /api/import (hinter requireAuth)
 ```
+Die Router liegen in `app/src/server/routes/export.ts` (`/api/export`) und `routes/import.ts` (`/api/import`), beide hinter `requireAuth`.
 Python wird über `PYTHON_BIN` als Kindprozess gestartet; Daten per stdin (JSON), Ergebnis als Datei im
 temporären Verzeichnis, danach gelöscht. Die Vorlage wird nie überschrieben.
 
 ## 9. Frontend (Eigentümer: Frontend-Agent)
 
-* React Router, TanStack Query, API-Client `frontend/src/lib/api.ts` (fetch, `credentials: 'same-origin'`,
+* TanStack Router (dateibasiert; dünne Schicht `lib/router.tsx` für Link/Navigation), TanStack Query, API-Client `app/src/lib/api.ts` (fetch, `credentials: 'same-origin'`,
   CSRF-Header automatisch, Fehler → `ApiError`).
 * Akzentfarbe: CSS-Variable `--accent` (+ abgeleitete Töne via `color-mix`) am `<html>`; Dark Mode über Klasse `dark`.
   Die Einstellung kommt aus `/api/settings` (pro Benutzer, verschlüsselt gespeichert); zusätzlich Cache in
