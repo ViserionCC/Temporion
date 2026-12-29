@@ -35,7 +35,7 @@ export function checkPythonAvailable(): Promise<boolean> {
   if (pythonCache && Date.now() - pythonCache.at < 60_000) return Promise.resolve(pythonCache.ok);
   return new Promise((resolve) => {
     try {
-      execFile(getConfig().PYTHON_BIN, ['--version'], { timeout: 5000, windowsHide: true }, (err, stdout, stderr) => {
+      execFile(getConfig().PYTHON_BIN, ['--version'], { timeout: 5000 }, (err, stdout, stderr) => {
         const ok = !err && /python\s+3/i.test(`${stdout}${stderr}`);
         pythonCache = { at: Date.now(), ok };
         resolve(ok);

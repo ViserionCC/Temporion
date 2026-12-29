@@ -14,7 +14,7 @@
     "migrate": "npm run migrate -w @azb/app",
     "rotate-master-key": "npm run rotate-master-key -w @azb/app",
     "test": "npm run test -w @azb/shared && npm run test -w @azb/app && npm run test:excel",
-    "test:excel": "python -m pytest excel/tests -q",
+    "test:excel": "python3 -m pytest excel/tests -q",
     "typecheck": "npm run typecheck -w @azb/shared && npm run typecheck -w @azb/app",
     "genkey": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\""
   },

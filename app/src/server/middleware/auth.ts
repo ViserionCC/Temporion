@@ -4,6 +4,7 @@ import { getCookie } from 'hono/cookie';
 import { Errors } from '../errors';
 import { SESSION_COOKIE, clearSessionCookie, destroySession, validateSessionToken } from '../auth/sessions';
 import type { AppContext, AppEnv, AuthUser } from '../http/ctx';
+import { userLimiter } from '../security/rateLimit';
 import { decryptEmail, findUserById, roleOf } from '../services/users';
 
 export type { AuthUser } from '../http/ctx';
@@ -36,9 +37,11 @@ export async function resolveSession(c: AppContext): Promise<AuthUser | null> {
 }
 
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
+  // Hono trifft bei '/pfad' auch '/pfad/*': Sitzung und Limit nur einmal je Anfrage prüfen
+  if (c.get('ctx').user) return next();
   const user = await resolveSession(c);
   if (!user) throw Errors.unauthorized();
-  await next();
+  return userLimiter(c, next);
 };
 
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {

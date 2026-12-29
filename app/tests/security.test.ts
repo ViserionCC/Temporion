@@ -186,6 +186,21 @@ describe('Rate Limiting', () => {
     await request(app).get('/x').expect(200);
   });
 
+  it('zählt Anfragen mit gültiger Sitzung nicht auf die gemeinsame IP', async () => {
+    const hono = newApp();
+    hono.use('*', createLimiter({ windowMs: 60_000, limit: 2, strict: true, skip: (c) => !!c.get('ctx').user }));
+    hono.get('/x', (c) => {
+      if (c.req.header('x-test-user')) c.get('ctx').user = { id: 1, username: 'max', email: '', role: 'user', authSource: 'local' };
+      return c.json({ ok: true });
+    });
+    const app = listen(hono);
+    for (let i = 0; i < 5; i++) await request(app).get('/x').set('x-test-user', '1').expect(200);
+    await request(app).get('/x').expect(200);
+    await request(app).get('/x').expect(200);
+    await request(app).get('/x').expect(429);
+    await resetRateLimits();
+  });
+
   it('loginLimiter ist im Testmodus großzügig', async () => {
     const hono = newApp();
     hono.post('/login', loginLimiter, (c) => c.json({ error: { code: 'UNAUTHORIZED', message: 'x' } }, 401));

@@ -220,7 +220,7 @@ Zukunftstage Dez. 2026 – März 2027, geplanter Urlaub, März 2026 doppelt). St
 | Re-Import eigener Exporte | unterstützt (best effort) | Zusatzinfos in I (z. B. „weitere Arbeitszeit“) kommen als Notiz zurück |
 
 ## 5. Tests & Ausführung
-* `python -m pytest excel/tests -q` (bzw. `npm run test:excel`) – 46 Tests: Export gegen die echte Vorlage
+* `python3 -m pytest excel/tests -q` (bzw. `npm run test:excel`) – 46 Tests: Export gegen die echte Vorlage
   (Werte, Formeln + nachgerechnete Ergebnisse, Stile/Fonts/Rahmen/Ausrichtung, Spaltenbreiten, Zeilenhöhen,
   Druckeinstellungen, Ränder, Kopf/Fuß roh-XML-identisch, Blattreihenfolge, Vorlage per Hash unverändert),
   Mehrmonats-/Zeitraum-Export, Mitternacht, Pausenmodi, Abwesenheiten, Import beider Alt-Dateien, synthetische
@@ -230,5 +230,5 @@ Zukunftstage Dez. 2026 – März 2027, geplanter Urlaub, März 2026 doppelt). St
 * `npx vitest run tests/excel-bridge.test.ts` (im `app/`) – Brücke, Mapping, Router mit gemockten Services
   (keine DB nötig).
 * Python-Abhängigkeiten: `excel/requirements.txt` (openpyxl, empfohlen defusedxml, pytest).
-* Manuell: `cd excel && python -m azb_excel.export < eingabe.json`,
+* Manuell: `cd excel && python3 -m azb_excel.export < eingabe.json`,
   `python excel/azb_excel/cli.py import Arbeitszeiten_2026.xlsx`.

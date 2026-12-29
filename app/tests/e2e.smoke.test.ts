@@ -20,7 +20,7 @@ import { createImportFile } from './import-file';
 
 const ORIGIN = process.env.APP_ORIGIN ?? 'http://localhost:5173';
 const ROOT = resolve(import.meta.dirname, '../..');
-const PYTHON = process.env.PYTHON_BIN || 'python';
+const PYTHON = process.env.PYTHON_BIN || 'python3';
 const NOTE_MARKER = 'QA-GEHEIM-NOTIZ-7f3a';
 const pw = () => `Qa!${randomBytes(9).toString('base64url')}9z`;
 

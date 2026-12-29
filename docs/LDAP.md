@@ -270,11 +270,17 @@ Server-Logs enthalten nie Passwörter; sie nennen nur Fehlercode und Kurzmeldung
 
 ## 11. Test-Server mit Docker (OpenLDAP)
 
-Zum Ausprobieren eignet sich das Image `osixia/openldap` (bringt TLS mit selbstsigniertem Zertifikat
-und StartTLS/LDAPS mit):
+Zum Ausprobieren eignet sich das Image `osixia/openldap` (LDAPS und StartTLS). Die mitgelieferte CA des Images
+ist seit Januar 2026 abgelaufen, daher zuerst eigene Test-Zertifikate erzeugen:
 
 ```bash
-docker run -d --name ldap-test \
+mkdir ldap-certs
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=Test-CA" -keyout ca.key -out ldap-certs/ca.crt
+openssl req -newkey rsa:2048 -nodes -subj "/CN=ldap.firma.local" -keyout ldap-certs/ldap.key -out ldap.csr
+echo "subjectAltName=DNS:ldap.firma.local" > san.ext
+openssl x509 -req -in ldap.csr -CA ldap-certs/ca.crt -CAkey ca.key -CAcreateserial -days 365 -extfile san.ext -out ldap-certs/ldap.crt
+
+docker create --name ldap-test \
   -p 1389:389 -p 1636:636 \
   -e LDAP_ORGANISATION="Firma" \
   -e LDAP_DOMAIN="firma.local" \
@@ -285,6 +291,8 @@ docker run -d --name ldap-test \
   -e LDAP_TLS_VERIFY_CLIENT=never \
   --hostname ldap.firma.local \
   osixia/openldap:1.5.0
+docker cp ldap-certs/. ldap-test:/container/service/slapd/assets/certs/
+docker start ldap-test
 ```
 
 Testbenutzer anlegen (`benutzer.ldif`):
@@ -306,8 +314,6 @@ userPassword: max-geheim
 ```bash
 docker cp benutzer.ldif ldap-test:/tmp/benutzer.ldif
 docker exec ldap-test ldapadd -x -H ldap://localhost -D "cn=admin,dc=firma,dc=local" -w admin-geheim -f /tmp/benutzer.ldif
-# CA-Zertifikat für das Feld "CA-Zertifikat" auslesen:
-docker exec ldap-test cat /container/service/slapd/assets/certs/ca.crt
 ```
 
 Einstellungen in der Anwendung:
@@ -316,7 +322,7 @@ Einstellungen in der Anwendung:
 |---|---|
 | Host | `ldap.firma.local` (in der `hosts`-Datei auf `127.0.0.1` zeigen lassen – muss zum Zertifikat passen) |
 | Port / Sicherheit | `1636` / LDAPS **oder** `1389` / StartTLS |
-| CA-Zertifikat | Inhalt von `ca.crt` |
+| CA-Zertifikat | Inhalt von `ldap-certs/ca.crt` |
 | Base DN | `dc=firma,dc=local` |
 | Bind DN | `cn=readonly,dc=firma,dc=local`, Passwort `readonly-geheim` |
 | Benutzerfilter | `(&(objectClass=inetOrgPerson)(uid={{username}}))` |
@@ -327,6 +333,6 @@ Testbenutzer: `max` / `max-geheim`. Die Werte sind nur Beispiele für eine lokal
 
 `npx vitest run tests/ldap.test.ts` (im Ordner `app`) startet einen In-Process-LDAP-Server (ldapjs)
 mit einem zur Laufzeit per `openssl` erzeugten, selbstsignierten Zertifikat. Gesucht wird `openssl`
-in `OPENSSL_BIN`, im `PATH` und in den Standardpfaden von Git for Windows. Ohne `openssl` werden die
+in `OPENSSL_BIN` und im `PATH`. Ohne `openssl` werden die
 LDAPS-Tests übersprungen; die Tests zur Ablehnung unverschlüsselter Verbindungen laufen trotzdem.
 Datenbanktests verwenden ausschließlich Tabellen mit dem Präfix `test_`.

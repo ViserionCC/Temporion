@@ -1,6 +1,6 @@
 /**
  * Tests der Node-Brücke zum Python-Excel-Modul (ohne Datenbank).
- * Voraussetzung: Python 3 mit openpyxl (PYTHON_BIN, Standard "python").
+ * Voraussetzung: Python 3 mit openpyxl (PYTHON_BIN, Standard "python3").
  */
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,7 +35,7 @@ const tmpRoot = mkdtempSync(resolve(tmpdir(), 'azb-excel-test-'));
 afterAll(() => rmSync(tmpRoot, { recursive: true, force: true }));
 const opts: ExcelBridgeOptions = {
   tmpRoot,
-  pythonBin: process.env.PYTHON_BIN || 'python',
+  pythonBin: process.env.PYTHON_BIN || 'python3',
   templatePath: resolve(root, 'excel/templates/Arbeitszeitaufzeichnung_Vorlage.xlsx'),
   excelDir: resolve(root, 'excel'),
 };
@@ -138,7 +138,7 @@ describe('excel bridge (Python)', () => {
     await expect(
       parseImport(await createImportFile(), { ...opts, timeoutMs: 1 }),
     ).rejects.toMatchObject({ status: 500, code: 'INTERNAL' });
-    // auch nach Abbruch keine Dateien zurücklassen (Windows: Prozess kann die Datei kurz noch halten)
+    // auch nach Abbruch keine Dateien zurücklassen
     await new Promise((r) => setTimeout(r, 1000));
     expect(readdirSync(tmpRoot).flatMap((d) => readdirSync(resolve(tmpRoot, d)))).toEqual([]);
   });

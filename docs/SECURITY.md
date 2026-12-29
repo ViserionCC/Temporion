@@ -167,8 +167,9 @@ HSTS nur in Produktion. React escaped alle Ausgaben; `dangerouslySetInnerHTML` w
 **SQL-Injection:** Ausschließlich parametrisierte Abfragen über Drizzle ORM (mysql2), keine String-Verkettung von Eingaben,
 `multipleStatements: false`. Eingaben werden mit zod validiert.
 
-**Rate Limiting:** Login 10 Fehlversuche / 15 min je IP + Benutzername und 50 / 15 min je IP;
-Registrierung 5 / Stunde je IP; gesamte API 600 / 15 min je IP. Antwort 429 `RATE_LIMITED`.
+**Rate Limiting:** Login 10 Fehlversuche / 15 min je IP + Benutzername und 50 Fehlversuche / 15 min je IP;
+Registrierung 5 / Stunde je IP; gesamte API 600 / 15 min je angemeldetem Benutzer, ohne Anmeldung 600 / 15 min je IP
+(so sperren sich Benutzer hinter derselben Firmen-IP nicht gegenseitig aus). Antwort 429 `RATE_LIMITED`.
 
 **LDAP/AD:** nur `ldaps://` oder StartTLS, Zertifikatsprüfung standardmäßig aktiv, Benutzereingaben im
 Filter werden nach RFC 4515 escaped, Bind-Passwort verschlüsselt gespeichert und nie an das Frontend geliefert.
@@ -184,7 +185,7 @@ protokolliert – **ohne** Passwörter, Tokens oder Arbeitszeitinhalte. Anwendun
 
 ## 7. Empfehlungen für den Betrieb
 
-* **HTTPS über Reverse Proxy** (nginx, Apache, IIS, Caddy) mit gültigem Zertifikat; die App selbst nur
+* **HTTPS über Reverse Proxy** (nginx, Apache, Caddy) mit gültigem Zertifikat; die App selbst nur
   auf `localhost` bzw. im internen Netz lauschen lassen.
 * `NODE_ENV=production`, `COOKIE_SECURE=auto` (oder `true`), `APP_ORIGIN=https://<ihre-domain>`.
 * `TRUST_PROXY=true` **nur** hinter einem Reverse Proxy setzen – sonst können Clients ihre IP über

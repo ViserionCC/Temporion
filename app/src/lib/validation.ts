@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '@/lib/zod';
 
 /** Clientseitige Vorprüfung – maßgeblich ist die Validierung im Backend. */
 export const usernameSchema = z.string().trim()

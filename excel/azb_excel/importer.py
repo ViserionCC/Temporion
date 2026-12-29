@@ -1,7 +1,7 @@
 """
 Import der bisherigen Aufzeichnungen (Format "Arbeitszeiten_20xx.xlsx") und eigener Exporte.
 
-Aufruf:  python -m azb_excel.importer DATEI.xlsx [DATEI2.xlsx …]      (aus dem Verzeichnis excel/)
+Aufruf:  python3 -m azb_excel.importer DATEI.xlsx [DATEI2.xlsx …]      (aus dem Verzeichnis excel/)
          python excel/azb_excel/cli.py import DATEI.xlsx [DATEI2.xlsx …]
 
 Ausgabe (stdout, UTF-8 JSON):

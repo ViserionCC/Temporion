@@ -1,9 +1,10 @@
 /**
  * Rate Limiting (In-Memory, feste Zeitfenster). Antworten im Vertrags-Fehlerformat (429 RATE_LIMITED).
  *
- *  - loginLimiter:    10 Fehlversuche / 15 min je IP+Benutzername  UND  50 Anfragen / 15 min je IP
+ *  - loginLimiter:    10 Fehlversuche / 15 min je IP+Benutzername  UND  50 Fehlversuche / 15 min je IP
  *  - registerLimiter: 5 / Stunde je IP
- *  - apiLimiter:      600 / 15 min je IP
+ *  - apiLimiter:      600 / 15 min je IP (nur Anfragen ohne gültige Sitzung)
+ *  - userLimiter:     600 / 15 min je angemeldetem Benutzer
  *
  * In NODE_ENV=test werden die Grenzen um Faktor 1000 angehoben; `resetRateLimits()` leert alle Zähler.
  * Voraussetzung für korrekte Client-IPs hinter Reverse Proxy: TRUST_PROXY=true.
@@ -41,6 +42,8 @@ export interface LimiterOptions {
   message?: string;
   /** nur fehlgeschlagene Anfragen (Status ≥ 400) zählen */
   skipSuccessfulRequests?: boolean;
+  /** Anfrage nachträglich nicht zählen (wird nach der Verarbeitung geprüft) */
+  skip?: (c: AppContext) => boolean;
   /** Testmodus-Anhebung abschalten (für Tests der Limiter selbst) */
   strict?: boolean;
 }
@@ -70,7 +73,7 @@ export function createLimiter(opts: LimiterOptions): MiddlewareHandler<AppEnv> {
       return c.json({ error: { code: 'RATE_LIMITED', message } }, 429);
     }
     await next();
-    if (opts.skipSuccessfulRequests && c.res.status < 400) entry.count = Math.max(0, entry.count - 1);
+    if ((opts.skipSuccessfulRequests && c.res.status < 400) || opts.skip?.(c)) entry.count = Math.max(0, entry.count - 1);
   };
 }
 
@@ -94,7 +97,7 @@ const loginPerUser = createLimiter({
   skipSuccessfulRequests: true,
   message: LOGIN_MESSAGE,
 });
-const loginPerIp = createLimiter({ windowMs: 15 * 60 * 1000, limit: 50, message: LOGIN_MESSAGE });
+const loginPerIp = createLimiter({ windowMs: 15 * 60 * 1000, limit: 50, skipSuccessfulRequests: true, message: LOGIN_MESSAGE });
 
 /** Kombiniert: erst pro IP, dann pro IP+Benutzername. */
 export const loginLimiter: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -111,7 +114,22 @@ export const registerLimiter: MiddlewareHandler<AppEnv> = createLimiter({
   message: 'Zu viele Registrierungsversuche. Bitte versuchen Sie es später erneut.',
 });
 
-export const apiLimiter: MiddlewareHandler<AppEnv> = createLimiter({ windowMs: 15 * 60 * 1000, limit: 600 });
+/**
+ * Je IP zählen nur Anfragen ohne gültige Sitzung. Angemeldete Benutzer zählen einzeln (userLimiter), damit sich
+ * Kollegen hinter derselben Internetadresse (Firmennetz, VPN) nicht gegenseitig aussperren.
+ */
+export const apiLimiter: MiddlewareHandler<AppEnv> = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  skip: (c) => !!c.get('ctx').user,
+});
+
+/** Je angemeldetem Benutzer; läuft in requireAuth nach der Sitzungsprüfung. */
+export const userLimiter: MiddlewareHandler<AppEnv> = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  keyGenerator: (c) => `user:${c.get('ctx').user?.id ?? 0}`,
+});
 
 /** Setzt alle Zähler zurück (Tests, ggf. Admin-Werkzeug). */
 export async function resetRateLimits(): Promise<void> {

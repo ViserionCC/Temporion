@@ -108,7 +108,6 @@ function runPython(opts: ResolvedOptions, args: string[], stdin?: string): Promi
         cwd: opts.excelDir,
         env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', PYTHONDONTWRITEBYTECODE: '1' },
         stdio: ['pipe', 'pipe', 'pipe'],
-        windowsHide: true,
         shell: false,
       });
     } catch {

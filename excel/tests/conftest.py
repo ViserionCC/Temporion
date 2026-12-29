@@ -51,7 +51,6 @@ def run_cli(args: list[str], stdin: bytes | None = None) -> subprocess.Completed
 
 def soffice_path() -> str | None:
     for cand in (shutil.which("soffice"), shutil.which("libreoffice"),
-                 r"C:\Program Files\LibreOffice\program\soffice.exe",
                  "/usr/bin/soffice", "/Applications/LibreOffice.app/Contents/MacOS/soffice"):
         if cand and os.path.exists(cand):
             return cand
