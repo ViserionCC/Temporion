@@ -22,7 +22,7 @@ function authValue(user: PublicUser | null, overrides: Partial<AuthContextValue>
   };
 }
 
-const baseUser: PublicUser = { id: 2, username: 'maria', email: 'm@example.at', role: 'user', authSource: 'local' };
+const baseUser: PublicUser = { id: 2, username: 'maria', email: 'm@example.at', role: 'user', authSource: 'local', organizationId: null };
 
 async function renderAt(path: string, value: AuthContextValue) {
   const root = createRootRoute({ component: Outlet });

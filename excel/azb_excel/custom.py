@@ -26,7 +26,8 @@ from openpyxl.worksheet.worksheet import Worksheet
 from azb_excel.common import (
     MONTH_NAMES_DE, WEEKDAY_SHORT_DE, ExcelError, minutes_to_time, parse_hhmm, parse_iso_date, write_stream,
 )
-from azb_excel.export import ABSENCE_TEXT, copy_template_sheet, sheet_title
+from azb_excel.export import ABSENCE_TEXT, copy_template_sheet, rename_sheet, sheet_title
+from azb_excel.sheets import clear_values, extend_rows, find_footer
 
 MAX_UNCOMPRESSED = 60 * 1024 * 1024
 MAX_ENTRIES = 3000
@@ -34,11 +35,14 @@ MAX_ROW = 100000
 GRID_ROWS = 45
 GRID_COLS = 20
 MAX_MONTHS = 240
+MAX_IMAGE_PIXELS = 20_000_000
 
 FIELDS = [
     "date", "weekday", "start1", "end1", "start2", "end2", "start3", "end3",
     "breakMinutes", "netHours", "netTime", "actualHours", "targetHours", "diffHours", "absence", "holiday", "note",
 ]
+# Spalten, in denen eine Beschriftung (z. B. "Summe") das Ende der Tabelle anzeigt
+VALUE_FIELDS = ("date", "breakMinutes", "netHours", "netTime", "actualHours", "targetHours", "diffHours")
 HEADER_KINDS = ["employeeName", "monthLabel", "year", "periodLabel", "text"]
 _COL_RE = re.compile(r"^[A-Z]{1,3}$")
 _CELL_RE = re.compile(r"^[A-Z]{1,3}[1-9][0-9]{0,5}$")
@@ -62,6 +66,9 @@ def check_zip(path: str) -> None:
 def open_workbook(path: str):
     check_zip(path)
     try:
+        from PIL import Image
+
+        Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS  # Bilder aus fremden Dateien begrenzen
         return load_workbook(path, keep_vba=False, keep_links=False)
     except Exception as exc:  # noqa: BLE001
         raise ExcelError("Die Excel-Datei konnte nicht gelesen werden.") from exc
@@ -218,12 +225,20 @@ def export_custom(data: dict[str, Any]) -> dict[str, Any]:
     name = mapping.get("sheetName") or ""
     template = wb[name] if name in wb.sheetnames else wb.worksheets[0]
     first = mapping["firstRow"]
+    footer = find_footer(template, first, cols, VALUE_FIELDS)
+    capacity = footer - first if footer else None
 
     if mapping["layout"] == "sheetPerMonth":
+        longest = max(calendar.monthrange(m["year"], m["month"])[1] for m in months)
+        if capacity is not None and capacity < longest:
+            raise ExcelError(
+                f"Die Vorlage hat ab Zeile {first} nur Platz für {capacity} Tage, benötigt werden {longest}. "
+                f"Zeile {footer} (z. B. die Summe) würde überschrieben.")
+        clear_values(template, first, first + 30 if footer is None else min(first + 30, footer - 1), cols)
         sheets = [template]
         for m in months[1:]:
             sheets.append(copy_template_sheet(wb, template, sheet_title(m["year"], m["month"])))
-        template.title = sheet_title(months[0]["year"], months[0]["month"])
+        rename_sheet(wb, template, sheet_title(months[0]["year"], months[0]["month"]))
         for ws, m in zip(sheets, months):
             label = f"{MONTH_NAMES_DE[m['month'] - 1]} {m['year']}"
             fill_headers(ws, mapping, employee, label, str(m["year"]))
@@ -238,6 +253,15 @@ def export_custom(data: dict[str, Any]) -> dict[str, Any]:
             days = [d for d in days if d.get("hasRecord") or d.get("holidayName")]
         if first + len(days) > MAX_ROW:
             raise ExcelError("Der Zeitraum ist für diese Vorlage zu groß.")
+        if capacity is not None and len(days) > capacity:
+            raise ExcelError(
+                f"Die Vorlage hat Platz für {capacity} Tage, der Zeitraum umfasst {len(days)}. "
+                f"Zeile {footer} (z. B. die Summe) würde überschrieben. Bitte einen kürzeren Zeitraum wählen "
+                "oder die Tabelle in der Vorlage verlängern.")
+        old_last = max(template.max_row or first, first)
+        clear_values(template, first, footer - 1 if footer else old_last, cols)
+        if first + len(days) - 1 > old_last:
+            extend_rows(template, first, old_last, first + len(days) - 1, cols)
         a, b = months[0], months[-1]
         label = (f"{MONTH_NAMES_DE[a['month'] - 1]} {a['year']}" if a is b or (a["year"], a["month"]) == (b["year"], b["month"])
                  else f"{MONTH_NAMES_DE[a['month'] - 1]} {a['year']} – {MONTH_NAMES_DE[b['month'] - 1]} {b['year']}")

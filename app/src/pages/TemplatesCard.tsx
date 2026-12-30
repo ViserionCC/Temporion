@@ -11,6 +11,8 @@ import { Select } from '@/components/ui/select';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useOrganizations } from '@/hooks/useAdmin';
+import { useAuth } from '@/providers/AuthProvider';
 import { apiDownload, errorMessage, saveBlob } from '@/lib/api';
 import {
   CUSTOM_FIELDS, FIELD_LABELS, HEADER_LABELS,
@@ -19,6 +21,7 @@ import {
 } from '@/hooks/useTemplates';
 
 const NONE = '-';
+const ALL = 'alle';
 const MAX_FILE = 5 * 1024 * 1024;
 
 function colLetters(n: number): string[] {
@@ -34,7 +37,12 @@ const emptyMapping = (sheet: string): TemplateMapping => ({
 });
 
 export function TemplatesCard() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const { data: organizations } = useOrganizations(isAdmin);
+  const [target, setTarget] = useState(ALL); // nur Systemadministratoren wählen, für wen die Vorlage gilt
   const { data: templates } = useAdminTemplates();
+  const orgName = (id: number | null) => (id === null ? 'Alle Unternehmen' : organizations?.find((o) => o.id === id)?.name ?? 'Unternehmen');
   const upload = useUploadTemplate();
   const del = useDeleteTemplate();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -59,7 +67,7 @@ export function TemplatesCard() {
     if (!/\.xlsx$/i.test(f.name)) return void toast.error('Nur .xlsx-Dateien sind erlaubt.');
     if (f.size > MAX_FILE) return void toast.error('Die Datei ist zu groß (max. 5 MB).');
     upload.mutate(
-      { file: f, name: f.name.replace(/\.xlsx$/i, '') },
+      { file: f, name: f.name.replace(/\.xlsx$/i, ''), organizationId: isAdmin && target !== ALL ? Number(target) : null },
       {
         onSuccess: (t) => { toast.success('Vorlage hochgeladen', { description: 'Legen Sie jetzt fest, wo welche Daten eingetragen werden.' }); setEditId(t.id); },
         onError: (e) => toast.error('Upload fehlgeschlagen', { description: errorMessage(e) }),
@@ -72,8 +80,8 @@ export function TemplatesCard() {
     <>
       <Card>
         <CardHeader
-          title="Excel-Vorlagen der Organisation"
-          description="Die Standardvorlage ist immer verfügbar. Laden Sie zusätzlich eigene .xlsx-Vorlagen hoch und legen Sie fest, in welche Zellen Datum, Zeiten, Pausen und Bemerkungen eingetragen werden. Alle Benutzer können fertig zugeordnete Vorlagen im Export auswählen, aber nicht ändern. Die Originaldatei bleibt unverändert, jeder Export erzeugt eine neue Datei."
+          title={isAdmin ? 'Excel-Vorlagen' : 'Excel-Vorlagen Ihres Unternehmens'}
+          description="Die Standardvorlage ist immer verfügbar. Laden Sie zusätzlich eigene .xlsx-Vorlagen hoch und legen Sie fest, in welche Zellen Datum, Zeiten, Pausen und Bemerkungen eingetragen werden. Benutzer des jeweiligen Unternehmens können fertig zugeordnete Vorlagen im Export auswählen, aber nicht ändern. Die Originaldatei bleibt unverändert, jeder Export erzeugt eine neue Datei."
         />
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5">
@@ -90,6 +98,7 @@ export function TemplatesCard() {
             <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-2.5">
               <FileSpreadsheet className="size-4 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{t.name}</span>
+              {isAdmin && <Badge variant="outline">{orgName(t.organizationId)}</Badge>}
               {t.hasMapping ? <Badge variant="success">Zuordnung gespeichert</Badge> : <Badge variant="warning">Zuordnung fehlt</Badge>}
               <Button size="sm" variant="secondary" onClick={() => setEditId(editId === t.id ? null : t.id)}><Pencil /> Zuordnung</Button>
               <Button size="sm" variant="danger-ghost" aria-label={`${t.name} löschen`} onClick={() => setToDelete({ id: t.id, name: t.name })}><Trash2 /></Button>
@@ -97,7 +106,11 @@ export function TemplatesCard() {
           ))}
           {editId && <MappingEditor key={editId} id={editId} onClose={() => setEditId(null)} />}
         </CardContent>
-        <CardFooter>
+        <CardFooter className="flex-wrap gap-2">
+          {isAdmin && !!organizations?.length && (
+            <Select className="w-56" aria-label="Neue Vorlage gilt für" value={target} onValueChange={setTarget}
+              options={[{ value: ALL, label: 'Für alle Unternehmen' }, ...organizations.map((o) => ({ value: String(o.id), label: `Für ${o.name}` }))]} />
+          )}
           <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => onPick(e.target.files?.[0])} />
           <Button variant="secondary" loading={upload.isPending} onClick={() => fileRef.current?.click()}><Upload /> Vorlage hochladen (.xlsx)</Button>
         </CardFooter>

@@ -1,5 +1,5 @@
 /**
- * Handgeschriebene, präfixfähige Migrationen (001–006). Die Namen entsprechen den früheren
+ * Handgeschriebene, präfixfähige Migrationen (001–007). Die Namen entsprechen den früheren
  * knex-Migrationen, damit bestehende Installationen (Ledger "<prefix>knex_migrations") nahtlos
  * weiterlaufen. Neue Migrationen hier anhängen – nie bestehende ändern.
  */
@@ -179,6 +179,23 @@ export const migrations: Migration[] = [
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT \`{p}org_templates_created_by_foreign\` FOREIGN KEY (created_by) REFERENCES \`{p}users\` (id) ON DELETE SET NULL
       ) ${T}`,
+    ],
+  },
+  {
+    // Bestehende Benutzer bleiben ohne Unternehmen, bestehende Vorlagen gelten weiter für alle (NULL).
+    name: '007_organizations',
+    statements: [
+      `CREATE TABLE \`{p}organizations\` (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(80) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY \`{p}organizations_name_unique\` (name)
+      ) ${T}`,
+      `ALTER TABLE \`{p}users\` ADD COLUMN organization_id INT UNSIGNED NULL,
+        ADD CONSTRAINT \`{p}users_organization_id_foreign\` FOREIGN KEY (organization_id) REFERENCES \`{p}organizations\` (id)`,
+      `ALTER TABLE \`{p}org_templates\` ADD COLUMN organization_id INT UNSIGNED NULL,
+        ADD CONSTRAINT \`{p}org_templates_organization_id_foreign\` FOREIGN KEY (organization_id) REFERENCES \`{p}organizations\` (id) ON DELETE CASCADE`,
+      "INSERT INTO `{p}roles` (id, name) VALUES (3, 'org_admin')",
     ],
   },
 ];

@@ -1,6 +1,7 @@
 import { useNavigate } from '@/lib/router';
 import { ChevronDown, LogOut, Settings, Shield } from 'lucide-react';
 import { toast } from 'sonner';
+import { ROLE_LABELS } from '@azb/shared';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -35,12 +36,12 @@ export function UserMenu() {
           <p className="truncate font-medium">{user.username}</p>
           <p className="truncate text-xs font-normal text-muted-foreground">{user.email || 'Keine E-Mail hinterlegt'}</p>
           <p className="mt-1 text-[11px] font-normal text-subtle-foreground">
-            {user.role === 'admin' ? 'Administrator' : 'Benutzer'} · {SOURCE_LABEL[user.authSource]}
+            {ROLE_LABELS[user.role]} · {SOURCE_LABEL[user.authSource]}
           </p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate('/einstellungen')}><Settings /> Einstellungen</DropdownMenuItem>
-        {user.role === 'admin' && (
+        {user.role !== 'user' && (
           <DropdownMenuItem onSelect={() => navigate('/admin')}><Shield /> Administration</DropdownMenuItem>
         )}
         <DropdownMenuSeparator />

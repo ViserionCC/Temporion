@@ -18,7 +18,7 @@ import type { AppEnv } from '../http/ctx';
 import { ctxOf, userOf } from '../http/helpers';
 import { z } from 'zod';
 import { generateCustomExport, generateExport } from '../excel/bridge';
-import { getTemplate, getTemplateFile } from '../services/templates';
+import { exportScope, getTemplate, getTemplateFile } from '../services/templates';
 import { contentDisposition, exportQuerySchema, resolveExportRange, summariesToMonths } from '../excel/mapping';
 
 export const exportRouter = new Hono<AppEnv>();
@@ -55,11 +55,12 @@ exportRouter.get('/', async (c) => {
   );
   let buffer: Buffer;
   if (templateId) {
-    const tpl = await getTemplate(templateId);
+    const scope = exportScope(userOf(c)); // nur gemeinsame Vorlagen und die des eigenen Unternehmens
+    const tpl = await getTemplate(templateId, scope);
     if (!tpl.mapping) throw Errors.validation('Für diese Vorlage ist noch keine Zuordnung gespeichert.');
     const summaryByDate = new Map(summaries.map((s) => [s.date, s]));
     buffer = await generateCustomExport({
-      template: await getTemplateFile(templateId),
+      template: await getTemplateFile(templateId, scope),
       mapping: tpl.mapping,
       employeeName: settings.employeeName ?? '',
       months: months.map((m) => ({

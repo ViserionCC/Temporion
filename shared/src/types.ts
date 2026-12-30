@@ -11,7 +11,9 @@
 export type ISODate = string; // YYYY-MM-DD
 export type HHMM = string; // HH:mm
 
-export type Role = 'admin' | 'user';
+/** admin = Systemadministrator, org_admin = verwaltet nur die Vorlagen des eigenen Unternehmens */
+export type Role = 'admin' | 'org_admin' | 'user';
+export const ROLE_LABELS: Record<Role, string> = { admin: 'Administrator', org_admin: 'Organisationsadmin', user: 'Benutzer' };
 export type AuthSource = 'local' | 'ldap' | 'ad';
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -165,6 +167,15 @@ export interface PublicUser {
   email: string;
   role: Role;
   authSource: AuthSource;
+  /** Unternehmen des Benutzers; null = keinem zugeordnet */
+  organizationId: number | null;
+}
+
+export interface Organization {
+  id: number;
+  name: string;
+  userCount: number;
+  templateCount: number;
 }
 
 export interface AuthStatus {

@@ -77,7 +77,7 @@ describe('Admin', () => {
     expect(txt).not.toContain(SECRET);
     expect(txt).not.toContain('Anna A.');
     for (const u of users.body) {
-      expect(Object.keys(u).sort()).toEqual(['active', 'authSource', 'createdAt', 'email', 'id', 'lastLoginAt', 'role', 'username']);
+      expect(Object.keys(u).sort()).toEqual(['active', 'authSource', 'createdAt', 'email', 'id', 'lastLoginAt', 'organizationId', 'role', 'username']);
     }
     const audit = await admin.get('/api/admin/audit-logs?limit=200');
     expect(audit.status).toBe(200);

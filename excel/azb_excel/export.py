@@ -40,6 +40,7 @@ from openpyxl import load_workbook
 from openpyxl.styles import Alignment
 from openpyxl.worksheet.worksheet import Worksheet
 
+from .sheets import copy_drawings, copy_tables, rewrite_sheet, sheet_ref_rewriter
 from .common import (
     DAY_MINUTES, MONTH_NAMES_DE, WEEKDAY_SHORT_DE, ExcelError, format_duration, minutes_to_hhmm,
     minutes_to_time, parse_hhmm, parse_iso_date, write_stream,
@@ -125,7 +126,23 @@ def copy_template_sheet(wb, src: Worksheet, title: str) -> Worksheet:
         ws.add_data_validation(copy(dv))
     ws.row_breaks = copy(src.row_breaks)
     ws.col_breaks = copy(src.col_breaks)
+    if src._images or src._charts:
+        copy_drawings(src, ws)
+    tables = copy_tables(src, ws, str(len(wb.worksheets))) if src.tables else {}
+    # Bezüge auf das eigene Blatt sollen auf die Kopie zeigen, nicht auf die Vorlage
+    rewrite_sheet(ws, sheet_ref_rewriter(src.title, ws.title, tables))
     return ws
+
+
+def rename_sheet(wb, ws: Worksheet, title: str) -> None:
+    """Benennt ein Blatt um und zieht alle Bezüge der Mappe nach (Formeln, Namen, Diagramme)."""
+    old = ws.title
+    ws.title = title
+    rewrite = sheet_ref_rewriter(old, ws.title)
+    for sheet in wb.worksheets:
+        rewrite_sheet(sheet, rewrite)
+    for name in wb.defined_names.values():
+        name.attr_text = rewrite(name.attr_text)
 
 
 def reset_view(ws: Worksheet, selected: bool) -> None:
@@ -396,7 +413,7 @@ def export_workbook(data: dict[str, Any]) -> dict[str, Any]:
     sheets: list[Worksheet] = [template]
     for m in months[1:]:
         sheets.append(copy_template_sheet(wb, template, sheet_title(m["year"], m["month"])))
-    template.title = sheet_title(months[0]["year"], months[0]["month"])
+    rename_sheet(wb, template, sheet_title(months[0]["year"], months[0]["month"]))
 
     cached_by_sheet: list[dict[str, float]] = []
     for idx, (ws, m) in enumerate(zip(sheets, months)):

@@ -19,3 +19,6 @@ app/.output/
 app/.nitro/
 app/.tanstack/
 app/dist/
+
+# graphify (lokaler Wissensgraph)
+graphify-out/

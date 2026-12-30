@@ -10,9 +10,10 @@ import { Errors } from '../errors';
 import { createUserKey, deleteUserKeys, systemBlindIndex, systemDecrypt, systemEncrypt } from '../crypto/index';
 import { destroyUserSessions } from '../auth/sessions';
 import { logger } from '../logger';
+import { assertOrganization } from './organizations';
 
-export const ROLE_IDS: Record<Role, number> = { admin: 1, user: 2 };
-const ROLE_BY_ID: Record<number, Role> = { 1: 'admin', 2: 'user' };
+export const ROLE_IDS: Record<Role, number> = { admin: 1, user: 2, org_admin: 3 };
+const ROLE_BY_ID: Record<number, Role> = { 1: 'admin', 2: 'user', 3: 'org_admin' };
 const EMAIL_AAD = 'users:email';
 
 export type UserRow = typeof users.$inferSelect;
@@ -54,6 +55,7 @@ export function toPublicUser(row: UserRow): PublicUser {
     email: decryptEmail(row),
     role: roleOf(row),
     authSource: row.authSource,
+    organizationId: row.organizationId,
   };
 }
 
@@ -208,17 +210,36 @@ async function countOtherActiveAdmins(trx: Tx, excludeId: number): Promise<numbe
   return rows.length;
 }
 
-export async function adminUpdateUser(actorId: number, targetId: number, patch: { active?: boolean; role?: Role }): Promise<AdminUser> {
-  if (actorId === targetId) throw Errors.forbidden('Sie können Ihr eigenes Konto hier nicht ändern.');
+export interface AdminUserPatch {
+  active?: boolean;
+  role?: Role;
+  organizationId?: number | null;
+}
+
+export async function adminUpdateUser(actorId: number, targetId: number, patch: AdminUserPatch): Promise<AdminUser> {
+  // Das eigene Unternehmen darf ein Administrator ändern, Rolle und Status nicht
+  if (actorId === targetId && (patch.active !== undefined || patch.role !== undefined)) {
+    throw Errors.forbidden('Sie können Ihr eigenes Konto hier nicht ändern.');
+  }
+  if (patch.organizationId != null) await assertOrganization(patch.organizationId);
   const updated = await db.transaction(async (trx) => {
     const [row] = await trx.select().from(users).where(eq(users.id, targetId)).for('update').limit(1);
     if (!row) throw Errors.notFound('Benutzer nicht gefunden.');
     const isActiveAdmin = roleOf(row) === 'admin' && Boolean(row.active);
-    const losesAdmin = patch.active === false || patch.role === 'user';
+    const losesAdmin = patch.active === false || (patch.role !== undefined && patch.role !== 'admin');
     if (isActiveAdmin && losesAdmin && (await countOtherActiveAdmins(trx, targetId)) === 0) {
       throw Errors.conflict('Der letzte aktive Administrator kann nicht deaktiviert oder herabgestuft werden.');
     }
-    const upd: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
+    const role = patch.role ?? roleOf(row);
+    const organizationId = patch.organizationId === undefined ? row.organizationId : patch.organizationId;
+    if (role === 'org_admin' && organizationId === null) {
+      throw Errors.validation('Ein Organisationsadmin braucht ein Unternehmen. Bitte ordnen Sie zuerst eines zu.');
+    }
+    // Beim Wechsel in ein anderes Unternehmen gehen die Rechte nicht stillschweigend mit
+    if (role === 'org_admin' && patch.role === undefined && organizationId !== row.organizationId) {
+      throw Errors.validation('Bitte entziehen Sie zuerst die Rolle Organisationsadmin, bevor Sie das Unternehmen wechseln.');
+    }
+    const upd: Partial<typeof users.$inferInsert> = { updatedAt: new Date(), organizationId };
     if (patch.active !== undefined) upd.active = patch.active;
     if (patch.role !== undefined) upd.roleId = ROLE_IDS[patch.role];
     await trx.update(users).set(upd).where(eq(users.id, targetId));

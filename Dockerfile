@@ -28,7 +28,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 COPY excel/requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir "openpyxl>=3.1,<4" "defusedxml>=0.7" \
+ && /opt/venv/bin/pip install --no-cache-dir "openpyxl>=3.1,<4" "defusedxml>=0.7" "pillow>=11,<13" \
  && rm /tmp/requirements.txt
 
 WORKDIR /app

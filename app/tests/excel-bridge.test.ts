@@ -148,7 +148,7 @@ describe('excel bridge (Python)', () => {
 describe('excel routes (Services gemockt)', () => {
   const hono = new Hono<AppEnv>();
   hono.use('*', async (c, next) => {
-    c.set('ctx', { ip: '127.0.0.1', user: { id: 7, username: 'u', email: 'u@example.test', role: 'user', authSource: 'local' } });
+    c.set('ctx', { ip: '127.0.0.1', user: { id: 7, username: 'u', email: 'u@example.test', role: 'user', authSource: 'local', organizationId: null } });
     await next();
   });
   hono.route('/api/export', exportRouter);

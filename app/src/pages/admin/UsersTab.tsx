@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
-import type { AdminUser, Role } from '@azb/shared';
+import { ROLE_LABELS, type AdminUser, type Role } from '@azb/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -13,22 +13,29 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
-import { useAdminUsers, useDeleteAdminUser, useUpdateAdminUser } from '@/hooks/useAdmin';
+import { useAdminUsers, useDeleteAdminUser, useOrganizations, useUpdateAdminUser, type AdminUserPatch } from '@/hooks/useAdmin';
 import { useAuth } from '@/providers/AuthProvider';
 import { errorMessage } from '@/lib/api';
 import { formatDateTimeDE } from '@/lib/utils';
 
+const NO_ORG = '-';
+const ROLE_EFFECT: Record<Role, string> = {
+  admin: 'erhält vollen Zugriff auf die Administration (nicht auf fremde Arbeitszeitdaten).',
+  org_admin: 'verwaltet künftig die Excel-Vorlagen des eigenen Unternehmens, sonst nichts.',
+  user: 'wird zu einem normalen Benutzer.',
+};
 const SOURCE = { local: 'Lokal', ldap: 'LDAP', ad: 'AD' } as const;
 
 export function UsersTab() {
   const { user: me } = useAuth();
   const { data, isPending, error } = useAdminUsers();
+  const { data: organizations } = useOrganizations();
   const update = useUpdateAdminUser();
   const del = useDeleteAdminUser();
   const [toDelete, setToDelete] = useState<AdminUser | null>(null);
   const [roleChange, setRoleChange] = useState<{ user: AdminUser; role: Role } | null>(null);
 
-  const patch = (u: AdminUser, p: { active?: boolean; role?: Role }, msg: string) =>
+  const patch = (u: AdminUser, p: AdminUserPatch, msg: string) =>
     update.mutate({ id: u.id, patch: p }, {
       onSuccess: () => toast.success(msg),
       onError: (e) => toast.error('Änderung fehlgeschlagen', { description: errorMessage(e) }),
@@ -48,6 +55,7 @@ export function UsersTab() {
             <TR className="border-0">
               <TH>Benutzer</TH>
               <TH>Quelle</TH>
+              <TH>Unternehmen</TH>
               <TH>Rolle</TH>
               <TH>Aktiv</TH>
               <TH>Angelegt</TH>
@@ -70,12 +78,22 @@ export function UsersTab() {
                   <TD><Badge variant="outline">{SOURCE[u.authSource]}</Badge></TD>
                   <TD>
                     <Select
+                      aria-label={`Unternehmen von ${u.username}`}
+                      className="h-8 w-40"
+                      value={u.organizationId === null ? NO_ORG : String(u.organizationId)}
+                      disabled={!organizations || update.isPending}
+                      onValueChange={(v) => patch(u, { organizationId: v === NO_ORG ? null : Number(v) }, `Unternehmen von ${u.username} geändert`)}
+                      options={[{ value: NO_ORG, label: '– keines –' }, ...(organizations ?? []).map((o) => ({ value: String(o.id), label: o.name }))]}
+                    />
+                  </TD>
+                  <TD>
+                    <Select
                       aria-label={`Rolle von ${u.username}`}
-                      className="h-8 w-36"
+                      className="h-8 w-44"
                       value={u.role}
                       disabled={self || update.isPending}
                       onValueChange={(r) => setRoleChange({ user: u, role: r as Role })}
-                      options={[{ value: 'user', label: 'Benutzer' }, { value: 'admin', label: 'Administrator' }]}
+                      options={(['user', 'org_admin', 'admin'] as const).map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
                     />
                   </TD>
                   <TD>
@@ -109,10 +127,8 @@ export function UsersTab() {
       <ConfirmDialog
         open={!!roleChange}
         onOpenChange={(o) => !o && setRoleChange(null)}
-        title={roleChange?.role === 'admin' ? 'Administratorrechte vergeben?' : 'Administratorrechte entziehen?'}
-        description={roleChange ? (roleChange.role === 'admin'
-          ? `${roleChange.user.username} erhält vollen Zugriff auf die Administration (nicht auf fremde Arbeitszeitdaten).`
-          : `${roleChange.user.username} wird zu einem normalen Benutzer.`) : undefined}
+        title={roleChange ? `Rolle „${ROLE_LABELS[roleChange.role]}“ vergeben?` : ''}
+        description={roleChange ? `${roleChange.user.username} ${ROLE_EFFECT[roleChange.role]}` : undefined}
         confirmLabel="Rolle ändern"
         loading={update.isPending}
         onConfirm={() => {
