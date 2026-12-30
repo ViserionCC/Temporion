@@ -28,7 +28,7 @@ export function Brand() {
 
 export function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useAuth();
-  const items = NAV_ITEMS.filter((i) => !i.adminOnly || user?.role === 'admin');
+  const items = NAV_ITEMS.filter((i) => !i.adminOnly || (!!user && user.role !== 'user'));
   return (
     <nav aria-label="Hauptnavigation" className="space-y-0.5">
       {items.map(({ to, label, icon: Icon, end }) => (

@@ -2,6 +2,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from '@/lib/zod';
 import { toast } from 'sonner';
+import { ROLE_LABELS } from '@azb/shared';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -51,7 +52,7 @@ export function ProfileTab() {
         <CardHeader
           title="Profil"
           description="Benutzername und E-Mail-Adresse Ihres Kontos."
-          actions={<Badge variant={user.role === 'admin' ? 'accent' : 'neutral'}>{user.role === 'admin' ? 'Administrator' : 'Benutzer'} · {SOURCE[user.authSource]}</Badge>}
+          actions={<Badge variant={user.role === 'admin' ? 'accent' : 'neutral'}>{ROLE_LABELS[user.role]} · {SOURCE[user.authSource]}</Badge>}
         />
         <CardContent className="space-y-4">
           {external && (

@@ -17,12 +17,12 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   return children ? <>{children}</> : <Outlet />;
 }
 
-/** Nur Administratoren (das Backend prüft zusätzlich serverseitig). */
+/** Administratoren und Organisationsadmins; was sie dort sehen, entscheidet AdminPage (das Backend prüft zusätzlich serverseitig). */
 export function RequireAdmin({ children }: { children?: ReactNode }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return <FullScreenLoader />;
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== 'admin') return <Navigate to="/" replace state={{ forbidden: true }} />;
+  if (user.role === 'user') return <Navigate to="/" replace state={{ forbidden: true }} />;
   return children ? <>{children}</> : <Outlet />;
 }
 

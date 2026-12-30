@@ -12,6 +12,7 @@ export interface AuthUser {
   email: string;
   role: Role;
   authSource: AuthSource;
+  organizationId: number | null;
 }
 
 export interface ReqCtx {

@@ -1,4 +1,4 @@
-/** Authentifizierungs-Middleware: requireAuth setzt ctx.user, requireAdmin prüft die Rolle. */
+/** Authentifizierungs-Middleware: requireAuth setzt ctx.user, requireAdmin/requireTemplateAdmin prüfen die Rolle. */
 import type { MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { Errors } from '../errors';
@@ -31,6 +31,7 @@ export async function resolveSession(c: AppContext): Promise<AuthUser | null> {
     email: decryptEmail(row),
     role: roleOf(row),
     authSource: row.authSource,
+    organizationId: row.organizationId,
   };
   return ctx.user;
 }
@@ -51,5 +52,15 @@ export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
   const user = c.get('ctx').user;
   if (!user) throw Errors.unauthorized();
   if (user.role !== 'admin') throw Errors.forbidden('Diese Funktion ist Administratoren vorbehalten.');
+  await next();
+};
+
+/** Vorlagenverwaltung: Systemadministratoren und Organisationsadmins mit zugeordnetem Unternehmen. */
+export const requireTemplateAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const user = c.get('ctx').user;
+  if (!user) throw Errors.unauthorized();
+  if (user.role !== 'admin' && !(user.role === 'org_admin' && user.organizationId !== null)) {
+    throw Errors.forbidden('Diese Funktion ist Administratoren vorbehalten.');
+  }
   await next();
 };

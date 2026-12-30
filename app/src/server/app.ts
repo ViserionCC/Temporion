@@ -8,7 +8,7 @@ import { logger } from './logger';
 import { securityHeaderMap } from './security/headers';
 import { apiLimiter } from './security/rateLimit';
 import { csrfProtection } from './security/csrf';
-import { loadSession, requireAdmin, requireAuth } from './middleware/auth';
+import { loadSession, requireAdmin, requireAuth, requireTemplateAdmin } from './middleware/auth';
 import { apiNotFound, errorHandler } from './middleware/error';
 import { resolveClientIp, type AppEnv } from './http/ctx';
 import { authRouter } from './routes/auth';
@@ -97,8 +97,11 @@ export function createApp(): Hono<AppEnv> {
     api.route(path, router);
   }
 
-  api.use('/admin', requireAuth, requireAdmin);
-  api.use('/admin/*', requireAuth, requireAdmin);
+  // Alles unter /admin ist Systemadministratoren vorbehalten; einzige Ausnahme ist die Vorlagenverwaltung.
+  const adminGuard: MiddlewareHandler<AppEnv> = (c, next) =>
+    (/^\/api\/admin\/templates(\/|$)/.test(c.req.path) ? requireTemplateAdmin : requireAdmin)(c, next);
+  api.use('/admin', requireAuth, adminGuard);
+  api.use('/admin/*', requireAuth, adminGuard);
   api.route('/admin/templates', templatesAdminRouter);
   api.route('/admin/branding', brandingAdminRouter);
   api.route('/admin/ldap', ldapAdminRouter);

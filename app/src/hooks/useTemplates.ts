@@ -50,6 +50,8 @@ export interface TemplateSummary {
   name: string;
   hasMapping: boolean;
   updatedAt: string;
+  /** null = für alle Unternehmen */
+  organizationId: number | null;
 }
 export interface TemplateDetail extends TemplateSummary {
   mapping: TemplateMapping | null;
@@ -66,12 +68,12 @@ export interface TemplatePreview {
 const KEY = ['templates'] as const;
 const ADMIN_KEY = ['admin', 'templates'] as const;
 
-/** Für Benutzer: fertig zugeordnete Vorlagen der Organisation (nur Auswahl im Export). */
+/** Für Benutzer: fertig zugeordnete Vorlagen für alle und die des eigenen Unternehmens (nur Auswahl im Export). */
 export function useTemplates() {
   return useQuery({ queryKey: KEY, queryFn: async () => (await api<{ templates: TemplateSummary[] }>('/templates')).templates });
 }
 
-/** Für Administratoren: alle Vorlagen, auch solche ohne Zuordnung. */
+/** Verwaltung: alle Vorlagen (Organisationsadmins: nur die des eigenen Unternehmens), auch solche ohne Zuordnung. */
 export function useAdminTemplates() {
   return useQuery({ queryKey: ADMIN_KEY, queryFn: async () => (await api<{ templates: TemplateSummary[] }>('/admin/templates')).templates });
 }
@@ -95,9 +97,10 @@ export function useTemplatePreview(id: string | null, sheet: string | undefined)
 export function useUploadTemplate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { file: File; name: string }) => {
+    mutationFn: async (p: { file: File; name: string; organizationId: number | null }) => {
       const fd = new FormData();
       fd.append('name', p.name);
+      if (p.organizationId !== null) fd.append('organizationId', String(p.organizationId));
       fd.append('file', p.file);
       return (await api<{ template: TemplateDetail }>('/admin/templates', { method: 'POST', body: fd })).template;
     },

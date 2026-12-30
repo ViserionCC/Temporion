@@ -27,6 +27,7 @@ Selbst gehostet · Pro Benutzer verschlüsselt (AES-256-GCM) · LDAP / Active Di
 - Export in die **Originalvorlage** (Layout, Formatierung, Druckbereich und Beschriftungen bleiben erhalten; die Vorlage wird nie überschrieben)
 - Einzelner Monat, ganzes Jahr, freier Zeitraum oder gesamte Aufzeichnung
 - **Eigene Excel-Vorlagen** (Administration → Vorlagen): hochladen und per Zellvorschau festlegen, welches Feld wohin geschrieben wird. Benutzer wählen sie nur im Export, ändern können sie nur Administratoren
+- **Mehrere Unternehmen** (Administration → Unternehmen): Benutzer zuordnen und Organisationsadmins ernennen, die nur die Vorlagen ihres eigenen Unternehmens verwalten. Vorlagen des Systemadministrators gelten wahlweise für alle oder für ein Unternehmen
 - Import bisheriger Excel-Aufzeichnungen mit Vorschau
 
 **Benutzer & Sicherheit**

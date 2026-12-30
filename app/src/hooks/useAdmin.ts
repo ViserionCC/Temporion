@@ -1,10 +1,34 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  AdminUser, AuditLogEntry, LdapConfigInput, LdapConfigView, LdapKind, LdapTestResult, Role, SystemInfo,
+  AdminUser, AuditLogEntry, LdapConfigInput, LdapConfigView, LdapKind, LdapTestResult, Organization, Role, SystemInfo,
   SystemSettings,
 } from '@azb/shared';
 import { api } from '@/lib/api';
 import { STATUS_KEY } from '@/providers/AuthProvider';
+
+const ORG_KEY = ['admin', 'organizations'] as const;
+
+export interface AdminUserPatch {
+  active?: boolean;
+  role?: Role;
+  organizationId?: number | null;
+}
+
+/** Nur für Systemadministratoren (`enabled` = false für Organisationsadmins). */
+export function useOrganizations(enabled = true) {
+  return useQuery({ queryKey: ORG_KEY, enabled, queryFn: () => api<Organization[]>('/admin/organizations') });
+}
+
+function useOrganizationMutation<V, R>(mutationFn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn, onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }) });
+}
+export const useCreateOrganization = () =>
+  useOrganizationMutation((name: string) => api<Organization>('/admin/organizations', { method: 'POST', body: { name } }));
+export const useRenameOrganization = () =>
+  useOrganizationMutation(({ id, name }: { id: number; name: string }) => api<Organization>(`/admin/organizations/${id}`, { method: 'PUT', body: { name } }));
+export const useDeleteOrganization = () =>
+  useOrganizationMutation((id: number) => api<void>(`/admin/organizations/${id}`, { method: 'DELETE' }));
 
 export function useAdminUsers() {
   return useQuery({ queryKey: ['admin', 'users'], queryFn: () => api<AdminUser[]>('/admin/users') });
@@ -13,11 +37,12 @@ export function useAdminUsers() {
 export function useUpdateAdminUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, patch }: { id: number; patch: { active?: boolean; role?: Role } }) =>
+    mutationFn: ({ id, patch }: { id: number; patch: AdminUserPatch }) =>
       api<AdminUser>(`/admin/users/${id}`, { method: 'PATCH', body: patch }),
     onSuccess: (user) => {
       qc.setQueryData<AdminUser[]>(['admin', 'users'], (old) => old?.map((u) => (u.id === user.id ? user : u)));
       void qc.invalidateQueries({ queryKey: ['admin', 'audit'] });
+      void qc.invalidateQueries({ queryKey: ORG_KEY });
     },
   });
 }

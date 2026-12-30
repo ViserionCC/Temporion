@@ -75,7 +75,7 @@ export async function dropAppTables(): Promise<void> {
   try {
     const names = [
       'audit_logs', 'ldap_settings', 'absences', 'work_intervals', 'work_entries', 'user_settings', 'encryption_keys',
-      'sessions', 'org_templates', 'export_templates', 'branding', 'users', 'roles', 'app_settings', 'knex_migrations', 'knex_migrations_lock',
+      'sessions', 'org_templates', 'export_templates', 'branding', 'users', 'organizations', 'roles', 'app_settings', 'knex_migrations', 'knex_migrations_lock',
     ];
     for (const n of names) await pool.query(`DROP TABLE IF EXISTS \`${p}${n}\``);
   } finally {

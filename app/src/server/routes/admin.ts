@@ -1,5 +1,5 @@
 /**
- * /api/admin – Benutzerverwaltung, Systemeinstellungen, Systeminfo, Audit-Logs.
+ * /api/admin – Benutzerverwaltung, Unternehmen, Systemeinstellungen, Systeminfo, Audit-Logs.
  * Liefert bewusst KEINE Arbeitszeitdaten anderer Benutzer.
  * (LDAP-Konfiguration: ldapAdminRouter unter /api/admin/ldap)
  */
@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { adminDeleteUser, adminUpdateUser, listUsers } from '../services/users';
 import { getSystemInfo, getSystemSettings, testDatabase, updateSystemSettings } from '../services/system';
+import { createOrganization, deleteOrganization, listOrganizations, renameOrganization } from '../services/organizations';
 import { audit, listAuditLogs } from '../services/audit';
 import { getOrgFeatures, setOrgFeatures } from '../services/features';
 import { Errors } from '../errors';
@@ -19,8 +20,14 @@ export const adminRouter = new Hono<AppEnv>();
 const userPatchSchema = z
   .object({
     active: z.boolean().optional(),
-    role: z.enum(['admin', 'user']).optional(),
+    role: z.enum(['admin', 'org_admin', 'user']).optional(),
+    organizationId: z.number().int().positive().nullable().optional(),
   })
+  .strict();
+
+// Wie beim Anwendungsnamen: keine Steuerzeichen und Spitzklammern
+const organizationSchema = z
+  .object({ name: z.string().trim().min(1, 'Bitte einen Namen angeben.').max(80, 'Höchstens 80 Zeichen.').regex(/^[^\u0000-\u001f\u007f<>]*$/, 'Unzulässige Zeichen.') })
   .strict();
 
 const featuresSchema = z.object({ compTime: z.boolean(), overtime: z.boolean() }).strict();
@@ -39,7 +46,7 @@ adminRouter.get('/users', async (c) => {
 adminRouter.patch('/users/:id', async (c) => {
   const { id } = idParam.parse(c.req.param());
   const patch = userPatchSchema.parse(await readJson(c));
-  if (patch.active === undefined && patch.role === undefined) throw Errors.validation('Keine Änderung angegeben.');
+  if (Object.values(patch).every((v) => v === undefined)) throw Errors.validation('Keine Änderung angegeben.');
   const user = await adminUpdateUser(userOf(c).id, id, patch);
   await audit(ctxOf(c), 'admin.user_updated', { type: 'user', id }, { ...patch });
   return c.json(user);
@@ -49,6 +56,30 @@ adminRouter.delete('/users/:id', async (c) => {
   const { id } = idParam.parse(c.req.param());
   await adminDeleteUser(userOf(c).id, id);
   await audit(ctxOf(c), 'admin.user_deleted', { type: 'user', id });
+  return c.body(null, 204);
+});
+
+adminRouter.get('/organizations', async (c) => c.json(await listOrganizations()));
+
+adminRouter.post('/organizations', async (c) => {
+  const { name } = organizationSchema.parse(await readJson(c));
+  const org = await createOrganization(name);
+  await audit(ctxOf(c), 'organization.created', { type: 'organization', id: org.id });
+  return c.json(org, 201);
+});
+
+adminRouter.put('/organizations/:id', async (c) => {
+  const { id } = idParam.parse(c.req.param());
+  const { name } = organizationSchema.parse(await readJson(c));
+  const org = await renameOrganization(id, name);
+  await audit(ctxOf(c), 'organization.renamed', { type: 'organization', id });
+  return c.json(org);
+});
+
+adminRouter.delete('/organizations/:id', async (c) => {
+  const { id } = idParam.parse(c.req.param());
+  await deleteOrganization(id);
+  await audit(ctxOf(c), 'organization.deleted', { type: 'organization', id });
   return c.body(null, 204);
 });
 

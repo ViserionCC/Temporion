@@ -55,6 +55,12 @@ export const roles = table('roles', {
   name: varchar('name', { length: 32 }).notNull().unique(),
 });
 
+export const organizations = table('organizations', {
+  id: int('id', { unsigned: true }).autoincrement().primaryKey(),
+  name: varchar('name', { length: 80 }).notNull().unique(),
+  createdAt: dt('created_at').notNull().default(now()),
+});
+
 export const users = table(
   'users',
   {
@@ -71,6 +77,7 @@ export const users = table(
     createdAt: dt('created_at').notNull().default(now()),
     updatedAt: dt('updated_at').notNull().default(now()),
     lastLoginAt: dt('last_login_at'),
+    organizationId: int('organization_id', { unsigned: true }),
   },
   (t) => [index('users_external_id_hash_index').on(t.externalIdHash)],
 );
@@ -179,6 +186,8 @@ export const orgTemplates = table('org_templates', {
   payloadEnc: mediumtext('payload_enc').notNull(),
   fileEnc: longtext('file_enc').notNull(),
   createdBy: int('created_by', { unsigned: true }),
+  /** null = gemeinsame Vorlage für alle Unternehmen */
+  organizationId: int('organization_id', { unsigned: true }),
   createdAt: dt('created_at').notNull().default(now()),
   updatedAt: dt('updated_at').notNull().default(now()),
 });

@@ -225,3 +225,18 @@ Formel-Injektion).
 
 Standard-Akzentfarbe und Logo sind öffentlich lesbar (Anmeldeseite). Logos: nur PNG/JPEG/WebP (Prüfung per Magic Bytes, kein SVG),
 höchstens 512 KB, Auslieferung mit `nosniff` und restriktiver CSP.
+
+## Unternehmen und Rollen
+
+| Rolle | Rechte |
+|---|---|
+| `admin` | gesamte Administration, alle Vorlagen und Unternehmen; keine fremden Arbeitszeitdaten |
+| `org_admin` | nur Vorlagen des eigenen Unternehmens (`/api/admin/templates`), alles andere unter `/api/admin` liefert 403 |
+| `user` | eigene Daten; im Export gemeinsame Vorlagen und die des eigenen Unternehmens |
+
+* Jeder Vorlagenzugriff verlangt einen Scope (`manageScope`/`exportScope` in `services/templates.ts`). Fremde Vorlagen
+  liefern 404, auch beim Export mit bekannter ID.
+* Organisationsadmins können kein Unternehmen wählen; es kommt immer aus ihrer Sitzung. Die Rolle setzt ein Unternehmen
+  voraus und muss vor einem Wechsel entzogen werden.
+* Gemeinsam für alle Unternehmen gelten LDAP/AD, Erscheinungsbild, Funktionen, Registrierung und Audit-Log.
+* Neue und per LDAP angelegte Benutzer haben kein Unternehmen, bis ein Systemadministrator sie zuordnet.

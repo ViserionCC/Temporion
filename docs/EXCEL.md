@@ -220,7 +220,7 @@ Zukunftstage Dez. 2026 – März 2027, geplanter Urlaub, März 2026 doppelt). St
 | Re-Import eigener Exporte | unterstützt (best effort) | Zusatzinfos in I (z. B. „weitere Arbeitszeit“) kommen als Notiz zurück |
 
 ## 5. Tests & Ausführung
-* `python3 -m pytest excel/tests -q` (bzw. `npm run test:excel`) – 46 Tests: Export gegen die echte Vorlage
+* `python3 -m pytest excel/tests -q` (bzw. `npm run test:excel`) – 67 Tests: Export gegen die echte Vorlage
   (Werte, Formeln + nachgerechnete Ergebnisse, Stile/Fonts/Rahmen/Ausrichtung, Spaltenbreiten, Zeilenhöhen,
   Druckeinstellungen, Ränder, Kopf/Fuß roh-XML-identisch, Blattreihenfolge, Vorlage per Hash unverändert),
   Mehrmonats-/Zeitraum-Export, Mitternacht, Pausenmodi, Abwesenheiten, Import beider Alt-Dateien, synthetische
@@ -232,3 +232,16 @@ Zukunftstage Dez. 2026 – März 2027, geplanter Urlaub, März 2026 doppelt). St
 * Python-Abhängigkeiten: `excel/requirements.txt` (openpyxl, empfohlen defusedxml, pytest).
 * Manuell: `cd excel && python3 -m azb_excel.export < eingabe.json`,
   `python excel/azb_excel/cli.py import Arbeitszeiten_2026.xlsx`.
+
+## Eigene Vorlagen (`custom.py`, `sheets.py`)
+
+* **Beispielwerte** in den zugeordneten Spalten werden vor dem Befüllen entfernt; Formate und Formeln bleiben.
+* **Tabellenende:** Eine Summe über die Tageszeilen in einer zugeordneten Spalte oder eine Beschriftung ohne Ziffern
+  in einer Datums-/Stundenspalte gilt als Ende der Tabelle und wird nie überschrieben. Reicht der Platz nicht, bricht
+  der Export mit einer Meldung ab. Ohne erkanntes Ende wird die Liste mit Format und Zeilenformeln der ersten
+  Datenzeile verlängert (auch der Bereich einer Excel-Tabelle).
+* **Blattnamen:** Bezüge in Formeln, Namen, bedingten Formaten und Diagrammen folgen der Umbenennung. Übersichtsblätter
+  zeigen bei mehreren Monaten auf den ersten Monat.
+* **Bilder, Diagramme und Excel-Tabellen** werden in jedes Monatsblatt kopiert. Bilder brauchen Pillow.
+* **Grenzen:** openpyxl liest Diagramme nicht vollständig, einzelne Gestaltungsdetails können fehlen. Formen, Textfelder
+  und WMF/EMF-Bilder gehen verloren. Bedingte Formate werden beim Verlängern einer Liste nicht erweitert.

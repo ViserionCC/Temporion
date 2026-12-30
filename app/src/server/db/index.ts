@@ -57,6 +57,9 @@ function hasErrorCode(err: unknown, code: string | number): boolean {
 /** Prüft, ob ein Fehler eine Verletzung eines UNIQUE-Index ist (auch von Drizzle umhüllt). */
 export const isDuplicateError = (err: unknown): boolean => hasErrorCode(err, 'ER_DUP_ENTRY');
 
+/** Löschen abgelehnt, weil noch Zeilen über einen Fremdschlüssel darauf verweisen. */
+export const isReferencedError = (err: unknown): boolean => hasErrorCode(err, 'ER_ROW_IS_REFERENCED_2');
+
 const DEADLOCK_RETRIES = 10;
 /** Server mit binlog_format=STATEMENT lehnen Schreiben unter READ COMMITTED ab. */
 const ERR_BINLOG_STATEMENT = 1665;

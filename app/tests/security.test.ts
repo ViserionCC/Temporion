@@ -191,7 +191,7 @@ describe('Rate Limiting', () => {
     const hono = newApp();
     hono.use('*', async (c, next) => {
       const id = Number(c.req.header('x-test-user'));
-      if (id) c.get('ctx').user = { id, username: `u${id}`, email: '', role: 'user', authSource: 'local' };
+      if (id) c.get('ctx').user = { id, username: `u${id}`, email: '', role: 'user', authSource: 'local', organizationId: null };
       await next();
     });
     hono.use('*', createApiLimiter({ limit: 2, strict: true }));
