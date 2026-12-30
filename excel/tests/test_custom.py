@@ -111,3 +111,123 @@ def test_rejects_non_xlsx_and_macros(tmp_path):
 def test_inspect_grid(template):
     r = custom.inspect(template, None)
     assert r["sheets"] == ["Vorlage"] and r["grid"][0][0] == "Name:"
+
+
+# --- Vorlagen aus der Praxis: Beispieldaten, Summe, Übersicht, Logo, Diagramm, Tabelle ---
+
+COLS = {"date": "A", "start1": "B", "end1": "C", "actualHours": "D", "note": "E"}
+
+
+@pytest.fixture
+def rich(tmp_path):
+    from openpyxl.chart import BarChart, Reference
+    from openpyxl.drawing.image import Image
+    from openpyxl.styles import Border, Side
+    from openpyxl.workbook.defined_name import DefinedName
+    from PIL import Image as PilImage
+
+    png = tmp_path / "logo.png"
+    PilImage.new("RGB", (40, 20), "red").save(png)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Vorlage"
+    for r in range(5, 36):
+        ws[f"B{r}"].border = Border(left=Side(style="thin"))
+    ws["B6"], ws["E6"], ws["C7"] = "06:00", "Beispielnotiz", "URLAUB"
+    ws["D36"] = "=SUM(D5:D35)"
+    ws["F36"] = '=Vorlage!D36&"Vorlage!"'
+    ws.add_image(Image(str(png)), "H1")
+    chart = BarChart()
+    chart.add_data(Reference(ws, min_col=4, min_row=5, max_row=35))
+    ws.add_chart(chart, "H8")
+    wb.create_sheet("Übersicht")["A1"] = "=Vorlage!D36"
+    wb.defined_names["Summe"] = DefinedName("Summe", attr_text="Vorlage!$D$36")
+    p = tmp_path / "rich.xlsx"
+    wb.save(p)
+    return str(p)
+
+
+def month(m, days=28, skip=(2, 3)):
+    return {"year": 2026, "month": m, "days": [
+        day(f"2026-{m:02}-{n:02}", **({"hasRecord": False, "intervals": []} if n in skip else {})) for n in range(1, days + 1)]}
+
+
+def test_sample_values_are_removed(rich, tmp_path):
+    wb = run(rich, tmp_path, mapping(columns=COLS, headerCells=[]), [month(2), month(3)])
+    for name in ("Februar 2026", "März 2026"):
+        assert [wb[name][c].value for c in ("B6", "E6", "C7")] == [None, None, None]
+        assert wb[name]["B6"].border.left.style == "thin"
+        assert wb[name]["D36"].value == "=SUM(D5:D35)"
+
+
+def test_references_follow_renamed_sheet(rich, tmp_path):
+    wb = run(rich, tmp_path, mapping(columns=COLS, headerCells=[]), [month(2), month(3)])
+    assert wb["Übersicht"]["A1"].value == "='Februar 2026'!D36"
+    assert wb.defined_names["Summe"].attr_text == "'Februar 2026'!$D$36"
+    # Text in Formeln bleibt unverändert, die Kopie verweist auf sich selbst
+    assert wb["Februar 2026"]["F36"].value == "='Februar 2026'!D36&\"Vorlage!\""
+    assert wb["März 2026"]["F36"].value == "='März 2026'!D36&\"Vorlage!\""
+
+
+def test_images_and_charts_on_every_month(rich, tmp_path):
+    wb = run(rich, tmp_path, mapping(columns=COLS, headerCells=[]), [month(2), month(3)])
+    for name in ("Februar 2026", "März 2026"):
+        assert len(wb[name]._images) == 1
+        assert len(wb[name]._charts) == 1
+        assert wb[name]._charts[0].ser[0].val.numRef.f == f"'{name}'!$D$5:$D$35"
+
+
+def test_continuous_never_overwrites_total(rich, tmp_path):
+    m = mapping("continuous", columns=COLS, headerCells=[])
+    assert run(rich, tmp_path, m, [month(2)])["Vorlage"]["D36"].value == "=SUM(D5:D35)"
+    with pytest.raises(ExcelError, match="Platz für 31 Tage"):
+        run(rich, tmp_path, m, [month(2), month(3)])
+
+
+def test_short_month_table_is_rejected(rich, tmp_path):
+    with pytest.raises(ExcelError, match="würde überschrieben"):
+        run(rich, tmp_path, mapping(columns=COLS, headerCells=[], firstRow=8), [month(3)])
+
+
+def test_continuous_extends_format_formulas_and_table(tmp_path):
+    from openpyxl.styles import Font
+    from openpyxl.worksheet.table import Table
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Vorlage"
+    ws.append(["Datum", "Von", "Bis", "Std", "Notiz", "Prozent"])
+    ws.append([None] * 5 + ["=D2/8"])
+    ws["B2"].font = Font(bold=True)
+    ws.add_table(Table(displayName="Zeiten", ref="A1:F2"))
+    p = tmp_path / "list.xlsx"
+    wb.save(p)
+    out = run(str(p), tmp_path, mapping("continuous", columns=COLS, headerCells=[], firstRow=2), [month(2), month(3)])["Vorlage"]
+    assert out["B57"].font.bold and out["F57"].value == "=D57/8"
+    assert out.tables["Zeiten"].ref == "A1:F57"
+
+
+def test_tables_are_copied_with_unique_names(tmp_path):
+    from openpyxl.worksheet.table import Table
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Vorlage"
+    for i, h in enumerate(["Datum", "Von", "Bis", "Std", "Notiz"], 1):
+        ws.cell(4, i, h)
+    ws.add_table(Table(displayName="Zeiten", ref="A4:E35"))
+    ws["G1"] = "=SUM(Zeiten[Std])"
+    p = tmp_path / "tab.xlsx"
+    wb.save(p)
+    out = run(str(p), tmp_path, mapping(columns=COLS, headerCells=[]), [month(2), month(3)])
+    (name,) = out["März 2026"].tables
+    assert name != "Zeiten" and out["März 2026"]["G1"].value == f"=SUM({name}[Std])"
+    assert out["Februar 2026"]["G1"].value == "=SUM(Zeiten[Std])"
+
+
+def test_original_template_as_custom_template(tmp_path):
+    from conftest import TEMPLATE
+
+    cols = {"weekday": "B", "date": "A", "start1": "C", "end1": "D", "actualHours": "H", "note": "I"}
+    out = run(str(TEMPLATE), tmp_path, mapping(sheetName="", columns=cols, headerCells=[], firstRow=3), [month(2), month(3, 31)])
+    assert out["März 2026"]["A34"].value == load_workbook(TEMPLATE).worksheets[0]["A34"].value

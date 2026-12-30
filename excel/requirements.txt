@@ -2,5 +2,7 @@
 openpyxl>=3.1,<4
 # Optional, aber empfohlen: härtet das XML-Parsing von openpyxl gegen XXE/Entity-Expansion
 defusedxml>=0.7
+# Bilder (z. B. Logos) in Vorlagen; ohne Pillow lässt openpyxl sie weg
+pillow>=11,<13
 # Nur für Tests
 pytest>=8
